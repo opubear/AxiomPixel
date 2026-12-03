@@ -44,7 +44,7 @@
 | 系统·世界意志｜模型接口与祈祷交互 | `context:GlobalDoc/ModelServiceIntegration.md` | 现行：模型注入、受限JSON、原文取消与Queued终态；Ready为兼容，未接网络 | |
 | 系统·世界意志｜LLM抽象与随机PseudoLLM | `context:GlobalDoc/LLMAndPseudoLLM.md` | 现行：独立模型生命周期、共用决策API、随机函数组合兜底及验证边界 | |
 | 系统·世界意志｜BehaviorDSL必要性与有限决策图实验 | `workspace:Docs/Architecture/BehaviorDecisionExperiment.md` | 现行：M6.1同场景表达、诊断和成本对照；暂缓持久DSL的依据与重启门槛 | |
-| 系统·呈现｜画面、交互与内容资产 | `context:GlobalDoc/SystemsPresentation.md` | 现行：光照、朝向、色调映射、UI 与 F1 隔离，引擎设备协商、启动诊断和离屏附件入口 | |
+| 系统·呈现｜画面、交互与内容资产 | `context:GlobalDoc/SystemsPresentation.md` | 现行光照、朝向、色调映射、UI 与 F1 隔离，附设备协商、离屏附件、光栅管线使用与寿命合同 | |
 | 系统·呈现｜游戏美术清单与资源缓存 | `workspace:Docs/ArtAssetIntegration.md` | 现行：人物朝左原图、运动朝向与锚点镜像；Content清单、共享缓存、GPU上传与验证 | |
 | 工程｜分块、四叉树与流式世界 | `workspace:Docs/WorldRepresentation.md` | 现行：世界表示、材料调度、完整窗口风域及旧高度兼容、流式预算与显示接口 | |
 | 工程｜统一游戏动作与会话控制入口 | `workspace:Docs/Architecture/GameActions.md` | 现行：手持使用与放置、队列权限、完整窗口风策略动作、暂停与持久会话边界 | |
