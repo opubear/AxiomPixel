@@ -1,6 +1,6 @@
 # 画面、交互与内容资产
 
-状态核对：2026-11-18。本文按玩家可见内容组织现状与交付边界；美术资源的加入、运行时接线和实际画面验收是三个分别确认的步骤。
+状态核对：2026-11-18，离屏颜色附件接口更新于 2026-12-03。本文按玩家可见内容组织现状与交付边界；美术资源的加入、运行时接线和实际画面验收是三个分别确认的步骤。
 
 ## 玩家体验与目标
 
@@ -28,6 +28,7 @@
 
 ## 显示与输入边界
 
+- Pixel 的离屏 Pass 使用引擎默认的不透明黑色清屏。需要在同一附件上叠画时，渲染策略可按 Pass 指定保留已有像素或清为指定颜色。[引擎离屏颜色附件合同](../../Axiom/.awtcontext/GlobalDoc/Architecture.md#离屏颜色附件)
 - 交换链重建后，引擎按 Render 域名字 `RHI.PresentationChanged` 通知 Render 与 ImGui，Pixel 渲染策略随回调更新尺寸相关资源。[引擎事件订阅合同](../../Axiom/Source/Core/Events/README.md)
 - `GameConfig.json` 的 `SceneScale` 与 `UIScale` 独立控制场景与UI显示；连续空间仍为每格50厘米，见[空间单位](../../Docs/WorldUnits.md)。
 - 键鼠由 Input 适配到 Gameplay；点击使用输入事件自带的鼠标与窗口快照。Gameplay核心不依赖Input、Render或ImGui。

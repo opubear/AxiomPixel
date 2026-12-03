@@ -48,7 +48,11 @@ struct MockCommands : RHICommandList {
     std::vector<std::pair<const RHITexture *, std::vector<std::byte>>> Copies;
     std::vector<std::vector<std::byte>> Constants;
     std::vector<RHITextureCopyRegion> Regions;
-    std::vector<const RHITexture *> Targets;
+    struct ColorPass {
+        const RHITexture *Target;
+        RHIColorPassDesc Desc;
+    };
+    std::vector<ColorPass> ColorPasses;
     std::vector<RHIViewport> Viewports;
     bool InPass = false;
     const RHIFrameToken &GetFrameToken() const override { return Token; }
@@ -90,9 +94,9 @@ struct MockCommands : RHICommandList {
         Regions.push_back(region);
         Events.emplace_back("copy");
     }
-    void BeginColorPass(RHITexture &target) override {
-        Targets.push_back(&target);
+    void DoBeginColorPass(RHITexture &target, const RHIColorPassDesc &pass) override {
         Check(!InPass, "nested pass");
+        ColorPasses.push_back({&target, pass});
         InPass = true;
         Events.emplace_back("world");
     }
@@ -142,7 +146,7 @@ struct MockRHI : DynamicRHI {
         return std::make_unique<RHIDescriptorSet>();
     }
     void RecordFrame(const std::function<void(RHICommandList &)> &record) override {
-        Commands.Targets.clear();
+        Commands.ColorPasses.clear();
         Commands.Viewports.clear();
         Commands.Events.clear();
         Commands.Copies.clear();
@@ -226,7 +230,10 @@ void FormulaPassLifecycle() {
         policy.FrameBegin();
         live[0].CenterRadius[0] += 1; // Published vectors must survive a live mutation.
         policy.Draw();
-        Check(rhi.Commands.Targets.size() == 4, "expected world, wind, formula and character colour passes");
+        Check(rhi.Commands.ColorPasses.size() == 4, "expected world, wind, formula and character colour passes");
+        const auto &formulaPass = rhi.Commands.ColorPasses[2];
+        Check(formulaPass.Desc.LoadOp == RHIAttachmentLoadOp::Clear && formulaPass.Desc.StoreOp == RHIAttachmentStoreOp::Store &&
+              formulaPass.Desc.ClearColor == std::array<float, 4>{0, 0, 0, 1}, "formula pass must clear to opaque black and store");
         Check(rhi.Commands.Constants.size() == 7, "circle pass must copy scene once, then draw each ball once");
         Check(rhi.Commands.Constants[2].size() == 64 && rhi.Commands.Constants[3].size() == 64 && rhi.Commands.Constants[4].size() == 64,
               "formula constants layout changed");
@@ -236,19 +243,19 @@ void FormulaPassLifecycle() {
         Check(copyMode == 0 && drawMode == 1, "formula copy/circle shader modes are inconsistent");
         const auto &small = rhi.Commands.Viewports[3];
         Check(small.Width < rhi.Extent.Width && small.Height < rhi.Extent.Height, "each ball must use a small viewport");
-        circleTargets[slot] = rhi.Commands.Targets[2];
-        Check(&policy.SceneColor(slot) == rhi.Commands.Targets[3], "character was not composed after formula balls");
+        circleTargets[slot] = formulaPass.Target;
+        Check(&policy.SceneColor(slot) == rhi.Commands.ColorPasses[3].Target, "character was not composed after formula balls");
     }
     Check(circleTargets[0] != circleTargets[1] && circleTargets[1] != circleTargets[2], "formula target was shared across frame slots");
     character = wind = false;
     policy.FrameBegin(); policy.Draw();
-    Check(rhi.Commands.Targets.size() == 2 && &policy.SceneColor(2) == rhi.Commands.Targets[1], "world-only formula composition selected the wrong post input");
+    Check(rhi.Commands.ColorPasses.size() == 2 && &policy.SceneColor(2) == rhi.Commands.ColorPasses[1].Target, "world-only formula composition selected the wrong post input");
     visible = false;
     policy.FrameBegin(); policy.Draw();
-    Check(rhi.Commands.Targets.size() == 1 && &policy.SceneColor(2) == &policy.WorldColor(2), "no-ball frame retained the formula colour target");
+    Check(rhi.Commands.ColorPasses.size() == 1 && &policy.SceneColor(2) == &policy.WorldColor(2), "no-ball frame retained the formula colour target");
     visible = true; field = true;
     policy.FrameBegin(); policy.Draw();
-    Check(rhi.Commands.Targets.size() == 1, "F1 displayed formula balls");
+    Check(rhi.Commands.ColorPasses.size() == 1, "F1 displayed formula balls");
     field = false;
     ResizePresentation(rhi, policy, {201, 121});
     policy.FrameBegin(); policy.Draw();

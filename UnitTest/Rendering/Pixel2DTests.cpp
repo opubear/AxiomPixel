@@ -56,6 +56,7 @@ struct MockCommands : RHICommandList {
     std::vector<std::pair<const RHITexture *, std::vector<std::byte>>> Copies;
     std::vector<std::vector<std::byte>> Constants;
     std::vector<RHITextureCopyRegion> Regions;
+    RHIColorPassDesc LastColorPass;
     bool InPass = false;
     const RHIFrameToken &GetFrameToken() const override { return Token; }
     void BindPipeline(const RHIPipeline &) override { Check(InPass, "pipeline outside pass"); }
@@ -96,8 +97,9 @@ struct MockCommands : RHICommandList {
         Regions.push_back(region);
         Events.emplace_back("copy");
     }
-    void BeginColorPass(RHITexture &) override {
+    void DoBeginColorPass(RHITexture &, const RHIColorPassDesc &pass) override {
         Check(!InPass, "nested pass");
+        LastColorPass = pass;
         InPass = true;
         Events.emplace_back("world");
     }
@@ -171,6 +173,22 @@ GridTextureCatalog Catalog() {
     catalog.Pixels.resize(64, std::byte{255});
     return catalog;
 }
+void ColorPassDispatch() {
+    MockCommands commands;
+    MockImage target({4, 4, 1, RHITextureFormat::RGBA8UNorm, false, true});
+    RHICommandList &base = commands;
+    const RHIColorPassDesc custom{.LoadOp = RHIAttachmentLoadOp::DontCare, .StoreOp = RHIAttachmentStoreOp::DontCare, .ClearColor = {1, 0, 0, 0}};
+    base.BeginColorPass(target, custom);
+    base.EndPass();
+    Check(commands.LastColorPass.LoadOp == custom.LoadOp && commands.LastColorPass.StoreOp == custom.StoreOp && commands.LastColorPass.ClearColor == custom.ClearColor,
+          "explicit pass descriptor did not reach the mock");
+
+    commands.BeginColorPass(target);
+    commands.EndPass();
+    Check(commands.LastColorPass.LoadOp == RHIAttachmentLoadOp::Clear && commands.LastColorPass.StoreOp == RHIAttachmentStoreOp::Store &&
+          commands.LastColorPass.ClearColor == std::array<float, 4>{0, 0, 0, 1}, "default pass must clear to opaque black and store");
+}
+
 void InputValidation() {
     auto catalog = Catalog();
     ValidateGridTextureCatalog(catalog);
@@ -795,6 +813,7 @@ const SPIRVInfo &GetShaderInfo(std::string_view) {
 int main(int argc, char **argv) {
     try {
         const bool renderingOnly = argc == 2 && std::string_view(argv[1]) == "--rendering-only";
+        ColorPassDispatch();
         InputValidation();
         UnpublishedFrameCapacity();
         if (!renderingOnly) {
