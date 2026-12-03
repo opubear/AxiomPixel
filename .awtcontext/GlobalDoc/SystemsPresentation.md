@@ -28,6 +28,7 @@
 
 ## 显示与输入边界
 
+- Pixel 默认使用引擎的光栅配置。渲染策略可在初始化后查询所选 GPU、录制队列及格式用途，按设备实际启用的特性选择绘制路径。启动请求无法满足时，诊断按 GPU 列出缺少的能力。[引擎设备能力与协商](../../Axiom/.awtcontext/GlobalDoc/Architecture.md#渲染设备能力与协商)
 - Pixel 的离屏 Pass 使用引擎默认的不透明黑色清屏。需要在同一附件上叠画时，渲染策略可按 Pass 指定保留已有像素或清为指定颜色。[引擎离屏颜色附件合同](../../Axiom/.awtcontext/GlobalDoc/Architecture.md#离屏颜色附件)
 - 交换链重建后，引擎按 Render 域名字 `RHI.PresentationChanged` 通知 Render 与 ImGui，Pixel 渲染策略随回调更新尺寸相关资源。[引擎事件订阅合同](../../Axiom/Source/Core/Events/README.md)
 - `GameConfig.json` 的 `SceneScale` 与 `UIScale` 独立控制场景与UI显示；连续空间仍为每格50厘米，见[空间单位](../../Docs/WorldUnits.md)。
