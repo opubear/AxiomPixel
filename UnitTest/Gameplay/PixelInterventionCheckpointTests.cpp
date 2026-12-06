@@ -209,17 +209,19 @@ void ReadyPrayerRestoresWithoutCancellingFreshWork() {
         llm::FakeModel model;
         will::WorldWill decisions(session, model);
         Check(decisions.Request(Goal(device)).Status == will::RequestStatus::Accepted, "ready save prayer request");
-        // Exercise restoration of a legacy Ready record. A global pause no
-        // longer delivers worker replies, so stage this host lifecycle explicitly.
-        const auto prayer = Snapshot(session).WorldWill.Records.back();
-        session.ResolvePrayer(prayer.Id, api::DecisionState::Ready, "Saved proposal awaiting dispatch", {});
         Check(session.Control(NativeCaller::Driver, api::SetPaused{true}).Succeeded(), "pause before checkpoint");
         decisions.Service();
-        const auto ready = Snapshot(session).WorldWill.Records.back();
-        Check(ready.State == api::DecisionState::Ready && !ready.Action && ready.ResolvedAt == api::CommitStamp{},
-            "paused model proposal was not published as unresolved ready state");
-        previousPrayer = ready;
+        previousPrayer = Snapshot(session).WorldWill.Records.back();
+        Check(previousPrayer.State == api::DecisionState::Thinking && !previousPrayer.Action,
+              "paused service dispatched the request");
         Save(session);
+        SessionStore store(root.Path);
+        const auto world = session.GetSaveDirectory();
+        const auto checkpoint = store.ResolveCheckpoint(world);
+        auto saved = DecodeGameplayState(store.ReadGameplayState(checkpoint));
+        // This state was writable by older builds. Stage it only in the disk fixture.
+        saved.WorldWill.Records.back().State = api::DecisionState::Ready;
+        store.PublishCheckpoint(world, checkpoint, store.ReadMetadata(checkpoint), EncodeGameplayState(saved));
     }
     {
         GameSession loaded(true);

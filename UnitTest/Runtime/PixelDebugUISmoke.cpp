@@ -803,6 +803,10 @@ void RunPixelGardenAidUISmoke() {
     Require(observation().WorldWill.Records.back().Prayer == "Help this home bed." &&
         observation().WorldWill.Records.back().State == pixel::api::DecisionState::Thinking,
         "player text did not reach a held durable prayer through the actual input control");
+    const auto accepted = CaptureUiText(app);
+    RequireUiText(accepted.find("Request accepted") != std::string::npos &&
+                  accepted.find("Resume simulation to submit") == std::string::npos,
+                  "accepted prayer gave incorrect dispatch instructions", accepted);
     const auto cancelLabel = "Cancel prayer##" + std::to_string(observation().WorldWill.Records.back().Id);
     Click(app, ControlPoint(app, cancelLabel.c_str()));
     Require(observation().WorldWill.Records.back().State == pixel::api::DecisionState::Cancelled &&

@@ -95,16 +95,14 @@ void DrawPrayer(const api::PrayerRecord &prayer, will::WorldWill &worldWill, std
         static_cast<long long>(prayer.Scope.Origin.Y), prayer.Scope.Width, prayer.Scope.Height);
     ImGui::TextWrapped("Player prayer: %s", prayer.Prayer.empty() ? "(none; fixed home-aid request)" : prayer.Prayer.c_str());
     if (prayer.State == api::DecisionState::Thinking)
-        ImGui::TextUnformatted("Status: in flight; no game action.");
-    else if (prayer.State == api::DecisionState::Ready)
-        ImGui::TextWrapped("Status: model proposal, not applied. Resume simulation to submit it.");
+        ImGui::TextUnformatted("Status: awaiting a decision or a committed game action.");
     else if (prayer.State == api::DecisionState::Applied)
         ImGui::TextUnformatted("Status: action occurred; current lease is shown below.");
     else if (prayer.State == api::DecisionState::Rejected)
         ImGui::TextUnformatted("Status: rejected by the game.");
     else ImGui::TextUnformatted("Status: finished without a game action.");
     if (!prayer.Explanation.empty()) ImGui::TextWrapped("Model explanation: %s", prayer.Explanation.c_str());
-    if (prayer.State == api::DecisionState::Thinking || prayer.State == api::DecisionState::Ready) {
+    if (prayer.State == api::DecisionState::Thinking) {
         const auto label = "Cancel prayer##" + std::to_string(prayer.Id);
         if (ImGui::Button(label.c_str()))
             receipt = worldWill.CancelPrayer(prayer.Id, prayer.ObservedAt)
@@ -173,7 +171,7 @@ void DrawHomeAid(GameSession &session, will::WorldWill &worldWill, const api::Ga
             const auto request = worldWill.Request({scope, device.Anchor, device.Ref.Id, state.Prayer.data()});
             receipt = std::string("Home prayer: ") + RequestStatusName(request.Status) + ".";
             if (request.Status == will::RequestStatus::Accepted)
-                receipt += " Model is preparing a proposal. Resume simulation to submit it; a proposal is not an applied action.";
+                receipt += " Request accepted. The result will appear here after the game processes the proposal.";
         }
     }
     const auto protection = std::find_if(published.Protections.begin(), published.Protections.end(),

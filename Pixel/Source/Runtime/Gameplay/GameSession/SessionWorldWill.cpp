@@ -12,7 +12,7 @@ uint64_t GameSession::BeginPrayer(const api::CommitStamp &observed, api::Rect sc
     if (WillMemory.NextPrayer == UINT64_MAX) throw std::overflow_error("prayer identity exhausted");
     if (WillMemory.Records.size() == api::WorldWillMemory::Capacity) {
         const auto retired = std::find_if(WillMemory.Records.begin(), WillMemory.Records.end(),
-            [](const auto &record) { return record.State != api::DecisionState::Thinking && record.State != api::DecisionState::Ready; });
+            [](const auto &record) { return record.State != api::DecisionState::Thinking; });
         if (retired == WillMemory.Records.end()) throw std::logic_error("prayer concurrency exceeded journal capacity");
         WillMemory.Records.erase(retired);
     }
@@ -34,16 +34,9 @@ void GameSession::ResolvePrayer(uint64_t id, api::DecisionState state, std::stri
     auto found = std::find_if(WillMemory.Records.begin(), WillMemory.Records.end(),
         [&](const auto &record) { return record.Id == id; });
     if (found == WillMemory.Records.end() || found->ObservedAt.WorldEpoch != Epoch
-        || (found->State != api::DecisionState::Thinking && found->State != api::DecisionState::Ready)
-        || state == api::DecisionState::Thinking || explanation.size() > api::WorldWillMemory::ExplanationBytes)
+        || found->State != api::DecisionState::Thinking
+        || state == api::DecisionState::Thinking || state == api::DecisionState::Ready || explanation.size() > api::WorldWillMemory::ExplanationBytes)
         throw std::logic_error("invalid prayer lifecycle transition");
-    if (state == api::DecisionState::Ready) {
-        if (receipt || found->State == api::DecisionState::Ready) throw std::logic_error("invalid ready prayer transition");
-        found->State = state;
-        found->Explanation = std::move(explanation);
-        CommitChange();
-        return;
-    }
     if ((state == api::DecisionState::Applied) != (receipt && receipt->Applied()))
         throw std::logic_error("prayer result disagrees with committed action");
     found->State = state;

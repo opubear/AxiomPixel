@@ -6,6 +6,7 @@
 #include <vector>
 
 namespace pixel::api {
+// Ready is reserved for old PixelWorldWill 2 records. Restoration converts it to Interrupted.
 enum class DecisionState {
     Thinking, Ready, Applied, Rejected, NoAction, TimedOut, StaleEpoch,
     ViewRevoked, ModelUnavailable, InvalidProposal, Closed, Interrupted, Cancelled

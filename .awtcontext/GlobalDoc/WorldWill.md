@@ -16,7 +16,7 @@ WorldWill 通过 LLMView 取得授权观测副本，在固定步之外等待模�
 
 每个控制器最多 2 个在途请求，每次观测至多 64×64 材料格、64 设备、512 KiB 自有输入。提案说明至多 1024 字节；保留最近 32 条终态记录，每次服务最多取 8 条回复。私有 LLMView 沿用自身快照、分页和交付限制。
 
-状态为 Thinking、Ready 以及 Applied、Rejected、NoAction、TimedOut、StaleEpoch、ViewRevoked、ModelUnavailable、InvalidProposal、Closed；持久化恢复另有 Interrupted，M5.5接口工作增加显式Cancelled。Ready 保留在协议和旧存档兼容中，当前控制器不再于暂停时发布 Ready；内部已收到的提案不等于已提交动作，见[模型交互](ModelServiceIntegration.md)。默认期限为单调墙钟 5 秒，构造可选 1ms–60s；全局暂停会暂停轮询并顺延期限；预算等待仍消耗期限。Service 必须使用单调时间；测试可注入该时间。暂停时拒绝新请求并冻结已有请求交付；PendingStep 或主机未就绪时保留已返回提案，等安全边界再提交。PendingStep/未就绪期间到期仍及时取消 worker，终态档案等完整提交边界再写入；晚到回复不能恢复已到期的动作。
+运行时状态为 Thinking 以及 Applied、Rejected、NoAction、TimedOut、StaleEpoch、ViewRevoked、ModelUnavailable、InvalidProposal、Closed；持久化恢复另有 Interrupted，M5.5接口工作增加显式Cancelled。Ready 保留在协议和旧存档兼容中，当前控制器不再于暂停时发布 Ready；内部已收到的提案不等于已提交动作，见[模型交互](ModelServiceIntegration.md)。默认期限为单调墙钟 5 秒，构造可选 1ms–60s；全局暂停会暂停轮询并顺延期限；预算等待仍消耗期限。Service 必须使用单调时间；测试可注入该时间。暂停时拒绝新请求并冻结已有请求交付；PendingStep 或主机未就绪时保留已返回提案，等安全边界再提交。PendingStep/未就绪期间到期仍及时取消 worker，终态档案等完整提交边界再写入；晚到回复不能恢复已到期的动作。
 
 世界替换或调用者改变后，旧请求在下一次服务时终止并取消后台工作；权限版本变化也会终止，即使能力先撤销后恢复。每个决策 ID 在进程内唯一，退休 ID 和重复回复不能产生新动作。Close 取消全部在途请求、释放观察者并关闭模型端口，幂等且不可重新开启；重新创建控制器使用新 ID。
 
