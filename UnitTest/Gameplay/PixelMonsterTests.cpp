@@ -240,7 +240,7 @@ void ProjectileDamageAndCheckpoint() {
     GameplaySaveData save; save.PlayerBag = items::ContainerId{1}; save.Programs = "{}";
     save.Actors = actors.CaptureState();
     const auto encoded = EncodeGameplayState(save);
-    Check(encoded.starts_with("PixelGameplay 6\n"), "combat checkpoint format was not versioned");
+    Check(encoded.starts_with("PixelGameplay 7\n"), "combat checkpoint format was not versioned");
     auto decoded = DecodeGameplayState(encoded);
     Actors restored(catalog); restored.RestoreState(decoded.Actors);
     Check(restored.Find(target)->Monster->Definition == "rat" && restored.Find(target)->Health->Current == 5

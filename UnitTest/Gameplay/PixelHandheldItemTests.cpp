@@ -211,11 +211,10 @@ void LegacyProgramMigration() {
         std::erase_if(state.Inventory.Containers, [&](const auto &container) { return container.Ref.Id == state.GroundBag; });
         state.GroundBag = {};
         auto encoded = EncodeGameplayState(state);
-        // A v5 payload ends before the v6 instance watermark and empty tool list.
-        const std::string addedSection = "1 0 0\n0\n";
-        Check(encoded.ends_with(addedSection), "unexpected legacy fixture layout");
-        encoded.resize(encoded.size() - addedSection.size());
-        encoded.replace(0, std::string("PixelGameplay 6").size(), "PixelGameplay 5");
+        const auto tools = encoded.rfind("\nHandheldItems ");
+        Check(tools != std::string::npos, "missing handheld item block");
+        encoded.resize(tools + 1);
+        encoded.replace(0, std::string("PixelGameplay 7").size(), "PixelGameplay 5");
         const auto legacy = DecodeGameplayState(encoded);
         GameSession restored;
         testing::SessionAccess::RestoreGameplay(restored, legacy, original.CurrentCommit().WorldId);

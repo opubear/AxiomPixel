@@ -28,7 +28,7 @@ Applied 结果引用真实 Action Request、FactRange、InstanceId 以及 `Knowl
 
 ## 一致检查点与恢复
 
-M5.4以 `PixelGameplay 3` 将这些领域纳入不可变 `checkpoint/1` 世代；当前写版本6并读1～5，缺失领域按兼容规则初始化，见[检查点](Checkpoints.md)。M5.4增加的独立值格式是 `PixelKnowledge 1` 和 `PixelWorldWill 1`；M5.5接口工作将后者扩展至版本2并继续读取版本1，保存原文、Ready与Cancelled。原有地图/程序格式、原子指针发布、旧v2–v5导入和写失败保留上一代规则不变。
+M5.4以 `PixelGameplay 3` 将这些领域纳入不可变 `checkpoint/1` 世代；当前写版本7并兼容读取1～6的外层格式，缺失领域按兼容规则初始化，见[检查点](Checkpoints.md)。M5.4增加的独立值格式是 `PixelKnowledge 1` 和 `PixelWorldWill 1`；M5.5接口工作将后者扩展至版本2并继续读取版本1，保存原文、Ready与Cancelled。原有地图/程序格式、原子指针发布、旧v2–v5导入和写失败保留上一代规则不变。
 
 - Authority 保存能力、授权版本、保护的设备引用/矩形/启用状态、4槽资源账本、干预身份高水位及绝对成功tick到期点；不保存可继续使用的运行调用者凭据。
 - 活跃与冻结干预继续通过 FormulaBridge 保存原执行位置、局部变量、剩余等待、已消耗credits、事件/弹体和归属场。恢复不会重新Cast，不重扣、不重发，也不把租约重新设为600步。

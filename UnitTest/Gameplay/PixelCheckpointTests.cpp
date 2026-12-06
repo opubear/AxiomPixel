@@ -1,3 +1,4 @@
+#include "Runtime/Gameplay/Persistence/SessionStore.h"
 #include "../Support/TestAccess.h"
 #include "../Support/CheckpointFiles.h"
 #include "../Support/PlayerProfileFixture.h"
@@ -71,6 +72,105 @@ process::ProgramArtifact Program(std::string_view text) {
     auto compiled = process::Compile("checkpoint-test", text);
     if (const auto *error = std::get_if<process::Diagnostic>(&compiled)) throw std::runtime_error(error->Message);
     return std::get<process::ProgramArtifact>(compiled);
+}
+
+void LaunchOverridesAndSavedWorld() {
+    SaveRoot files;
+    EnvironmentVariable budget("PIXEL_WORLD_BUDGET_MIB", "256");
+    EnvironmentVariable seed("PIXEL_WORLD_SEED", "37"), kind("PIXEL_WORLD_GENERATOR", "flat");
+    EnvironmentVariable profile("PIXEL_PLAYER_PROFILE", "normal");
+    const auto start = LaunchSettings::FromEnvironment();
+    Check(start.Generation.Seed == 37 && start.Generation.Kind == WorldGeneratorKind::Flat
+        && start.PlayerProfile == "normal", "launch lost seed, generator or player profile");
+    {
+        EnvironmentVariable negativeSeed("PIXEL_WORLD_SEED", " -1");
+        bool rejected = false;
+        try { (void)LaunchSettings::ReadGeneration(); }
+        catch (const std::invalid_argument &) { rejected = true; }
+        Check(rejected, "leading whitespace allowed a negative unsigned seed");
+    }
+    {
+        EnvironmentVariable maximumSeed("PIXEL_WORLD_SEED", " +18446744073709551615");
+        Check(LaunchSettings::ReadGeneration().Seed == UINT64_MAX, "valid unsigned seed was truncated");
+    }
+#if !defined(_WIN32)
+    // The Windows CRT removes variables when an empty value is assigned.
+    {
+        EnvironmentVariable emptySeed("PIXEL_WORLD_SEED", "");
+        Check(LaunchSettings::ReadGeneration().Seed == 0, "explicit empty seed changed legacy world generation");
+    }
+    {
+        EnvironmentVariable emptyKind("PIXEL_WORLD_GENERATOR", "");
+        bool rejected = false;
+        try { (void)LaunchSettings::ReadGeneration(); }
+        catch (const std::invalid_argument &error) { rejected = std::string_view(error.what()).find("PIXEL_WORLD_GENERATOR") != std::string_view::npos; }
+        Check(rejected, "explicit empty generator did not identify the invalid setting");
+    }
+#endif
+    { GameSession newWorld(SessionMode::Persistent, start.Generation); }
+    for (const auto *setting : {static_cast<const char *>(nullptr), "", "128"}) {
+        EnvironmentVariable::Set("PIXEL_SIMULATION_WINDOW", setting);
+        EnvironmentVariable::Set("PIXEL_WORLD_BUDGET_MIB", setting ? (*setting ? "384" : "") : nullptr);
+        GameSession loaded(SessionMode::Persistent, {WorldGeneratorKind::Natural, 1, 99});
+        const auto &stream = loaded.GetWorld().GetStreamer()->Settings();
+        const bool overridden = setting && *setting;
+        Check(stream.WindowEdge == (overridden ? 128u : 256u)
+            && stream.BudgetBytes == (overridden ? 384u : 256u) * 1024 * 1024
+            && stream.Generation == start.Generation, "stream override changed saved generation or ignored precedence");
+    }
+    for (const char *name : {"PIXEL_SIMULATION_WINDOW", "PIXEL_WORLD_BUDGET_MIB"}) {
+        EnvironmentVariable invalid(name, "32oops");
+        bool rejected = false;
+        try { GameSession invalidSession(true); }
+        catch (const std::invalid_argument &error) { rejected = std::string(error.what()).find(name) != std::string::npos; }
+        Check(rejected, "invalid streaming option did not identify the setting");
+    }
+}
+
+void HistoricalGameplayCheckpoints() {
+    SaveRoot files;
+    SessionStore store(files.Path);
+    std::filesystem::path directory, base;
+    { GameSession first(true); directory = first.GetSaveDirectory(); base = store.ResolveCheckpoint(directory); }
+    auto metadata = store.ReadMetadata(base);
+    metadata.Player = WorldPosition::FromCells(511, 508);
+    for (unsigned version = 1; version <= 6; ++version) {
+        const auto fixture = std::filesystem::path(__FILE__).parent_path().parent_path() / "Fixtures" / "Gameplay"
+            / ("v" + std::to_string(version) + ".state");
+        std::ifstream file(fixture, std::ios::binary);
+        Check(bool(file), "missing historical gameplay fixture");
+        std::string bytes{std::istreambuf_iterator<char>(file), {}};
+        store.PublishCheckpoint(directory, base, metadata, bytes);
+        GameSession loaded(true);
+        const auto state = testing::SessionAccess::CaptureGameplay(loaded);
+        Check(state.Actors.Records.front().Id.Value == 18 && state.Actors.NextId == 19
+            && loaded.GetFormulaRuntime().ActiveProcess().Identity().Resource == "legacy/tool",
+            "historical player or program identity changed");
+        Check(state.Garden.HomeGrowth == (version >= 2 ? 9u : 0u)
+            && state.Authority.Grants.Intervene == (version < 3), "historical garden or authority state changed");
+        Check((version < 4 || state.Actors.Records.front().Health->Current == 23)
+            && state.Inventory.Containers.front().Instances.size() == (version < 6 ? 1u : 0u),
+            "legacy actor health or stick migration changed");
+        Save(loaded);
+        const auto upgraded = store.ReadGameplayState(store.ResolveCheckpoint(directory));
+        Check(upgraded.starts_with("PixelGameplay 7\n"), "historical save did not upgrade");
+        GameSession reopened(true);
+        Check(reopened.GetActors().PlayerSnapshot()->Id.Value == 18, "upgraded player could not be restored");
+    }
+}
+
+void InvalidHandheldBlocks() {
+    GameSession session;
+    auto wire = EncodeGameplayState(testing::SessionAccess::CaptureGameplay(session));
+    const auto offset = wire.rfind("HandheldItems 1 ");
+    Check(offset != std::string::npos, "missing versioned handheld block");
+    for (const auto *suffix : {"HandheldItems 2 1\n0", "HandheldItems 1 9000000\n",
+                               "HandheldItems 1 10\n1 2", "HandheldItems 1 12\n1 2 0\n0\n0\n??"}) {
+        bool rejected = false;
+        try { (void)DecodeGameplayState(wire.substr(0, offset) + suffix); }
+        catch (const WorldStorageError &) { rejected = true; }
+        Check(rejected, "accepted unknown, truncated, oversized or invalid handheld block");
+    }
 }
 
 void ActiveDomainsResumeOnce() {
@@ -387,6 +487,9 @@ void MigratedWorldNeverFallsBackSilently() {
 }
 int main() {
     try {
+        LaunchOverridesAndSavedWorld();
+        HistoricalGameplayCheckpoints();
+        InvalidHandheldBlocks();
         SessionStartingInventory();
         RestoredToolsKeepConfiguredBindings();
         PlacedTorchesSurviveCheckpoint();

@@ -6,6 +6,12 @@
 #include <string>
 
 namespace pixel {
+struct StoredCheckpoint {
+    std::filesystem::path Directory;
+    SessionSaveData Metadata;
+    std::optional<std::string> Gameplay;
+};
+
 // File organization and opaque gameplay payloads only. A session writes chunks
 // to its working directory, then publishes a new immutable generation after I/O
 // has settled. World selection remains separate from checkpoint publication.
@@ -17,6 +23,7 @@ class SessionStore {
     std::optional<std::filesystem::path> CurrentDirectory() const;
     std::filesystem::path CreateWorldDirectory(const WorldGenerationSettings &generation) const;
     void SelectWorld(const std::filesystem::path &directory) const;
+    StoredCheckpoint ReadCheckpoint(const std::filesystem::path &worldDirectory) const;
     SessionSaveData ReadMetadata(const std::filesystem::path &directory) const;
     void WriteMetadata(const std::filesystem::path &directory, const SessionSaveData &data) const;
 

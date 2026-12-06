@@ -12,17 +12,19 @@
 #include "Runtime/Gameplay/Authority/Authority.h"
 #include "Runtime/Gameplay/GameAPI/CalendarEvents.h"
 #include "Runtime/Gameplay/GameAPI/WorldWillHost.h"
-#include "Runtime/Gameplay/Persistence/SessionStore.h"
 #include "Runtime/Simulation/World/World.h"
 #include "Runtime/System/IO/FileIO.h"
 #include "Runtime/Gameplay/Actors/PlayerPresentation.h"
 #include "SimulationWorker.h"
+#include "LaunchSettings.h"
 #include "Runtime/Gameplay/Items/DroppedItem.h"
 #include "Runtime/Gameplay/Items/PlayerProfile.h"
 #include <optional>
 #include <string>
 
 namespace pixel {
+class SessionStore;
+struct SessionSaveData;
 struct GameplaySaveData;
 struct CheckpointMetrics {
     double CaptureMicroseconds = 0, WriteMicroseconds = 0, TotalMicroseconds = 0;
@@ -45,6 +47,8 @@ class GameSession : public api::WorldWillHost {
     explicit GameSession(SessionMode mode, WorldGenerationSettings generation = {}, std::shared_ptr<const MonsterCatalog> monsters = {});
     GameSession(SessionMode mode, WorldGenerationSettings generation, std::shared_ptr<const MonsterCatalog> monsters,
                 items::PlayerProfile profile);
+    GameSession(SessionMode mode, WorldGenerationSettings generation, std::shared_ptr<const MonsterCatalog> monsters,
+                items::PlayerProfile profile, StreamOverrides overrides);
     ~GameSession();
     // Runtime enables the persistent simulation worker; deterministic domain
     // fixtures may continue to call Tick synchronously without a worker.
@@ -93,7 +97,7 @@ class GameSession : public api::WorldWillHost {
     items::ContainerId PlayerInventory() const { return PlayerBag; }
     const Body *GetPlayer() const { return Characters.Player(); }
     bool IsReady() const { return Ready; }
-    bool IsPersistent() const { return Store.has_value(); }
+    bool IsPersistent() const { return bool(Store); }
     bool CanEditWorld() const { return Ready && !Paused && !GameWorld.GetEnvironment().IsWaitingForBudget(); }
     const FormulaBridge &GetFormulaRuntime() const { return Formulas; }
     const std::string &GetFormulaError() const { return FormulaError; }
@@ -197,7 +201,7 @@ class GameSession : public api::WorldWillHost {
     FormulaBridge Formulas;
     std::array<double, 2> LastAim{1, 0};
     std::string FormulaError;
-    std::optional<SessionStore> Store;
+    std::unique_ptr<SessionStore> Store;
     SimulationCoordinator Simulation;
     bool Paused = false;
     WorldCalendar Calendar;
@@ -217,6 +221,7 @@ class GameSession : public api::WorldWillHost {
     void SynchronizeReadViews();
     WindStrategyKind WindKind = WindStrategyKind::Empty;
     std::filesystem::path SaveDirectory;
+    const StreamOverrides Overrides;
     WorldStreamSettings StreamConfiguration;
     WorldGenerationSettings NextGeneration;
     bool Ready = true;

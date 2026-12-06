@@ -34,7 +34,7 @@ F4的 `Equip preset`、`Apply process` 修改当前手持木棍；没有持有�
 
 ## 保存与兼容
 
-默认Temporary会话重启／R不保存，库存、地面物品和UI绑定均重置。显式Persistent会话写PixelGameplay 6，增加实例身份高水位、每根木棍的ProgramRecord／版本、地面容器和位置；程序导入重新编译并核验身份，保存不写指针或编译器内存。UI选中／绑定和未应用草稿仍不持久化。
+默认Temporary会话重启／R不保存，库存、地面物品和UI绑定均重置。显式Persistent会话写 PixelGameplay 7 的 HandheldItems 1 数据块，保存实例身份高水位、每根木棍的ProgramRecord／版本、地面容器和位置；程序导入重新编译并核验身份，保存不写指针或编译器内存。UI选中／绑定和未应用草稿仍不持久化。
 
 读取v1–v5时，将原FormulaBridge当前程序转为玩家背包的一根木棍，满包则放在玩家位置；不重建人物默认FormulaComponent，不重播旧运行实例。旧world.meta没有Gameplay载荷时不凭空迁移装备。恢复拒绝重复实例、身份水位非法、缺失程序、地面／背包归属冲突、地面引用缺失、设备燃料容器夹带工具和容量矛盾。
 

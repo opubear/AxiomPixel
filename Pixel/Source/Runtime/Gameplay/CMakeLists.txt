@@ -16,7 +16,7 @@ target_link_libraries(PixelFormulaBridge PUBLIC PixelWorld PixelItems PixelActor
 add_library(PixelGameplay STATIC
     Items/ItemActions.cpp
     Ecology/RegionalPopulation.cpp
-    GameSession/GameSession.cpp GameSession/MonsterSpawning.cpp GameSession/SessionSimulation.cpp CommittedWorldView.cpp GameSession/SessionPublication.cpp Actions/GameActions.cpp
+    GameSession/GameSession.cpp GameSession/LaunchSettings.cpp GameSession/MonsterSpawning.cpp GameSession/SessionSimulation.cpp CommittedWorldView.cpp GameSession/SessionPublication.cpp Actions/GameActions.cpp
     Construction/DeviceActions.cpp Construction/DeviceRuntime.cpp
     GameSession/SessionAuthority.cpp GameSession/SessionWorldWill.cpp
     GameSession/SessionObservation.cpp GameSession/SessionGameplayObservation.cpp GameSession/SessionPersistence.cpp

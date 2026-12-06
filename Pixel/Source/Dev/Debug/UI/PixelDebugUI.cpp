@@ -394,8 +394,15 @@ std::optional<ControlMode> PixelDebugUI::Draw(GameSession &session, GameCamera &
     const auto &persistence = session.LastPersistenceResult();
     if (!persistence.Succeeded()) {
         ImGui::SetNextWindowSize({400, 0}, ImGuiCond_FirstUseEver);
-        if (ImGui::Begin("World save", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
+        if (ImGui::Begin("World save", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
             ImGui::TextWrapped("%s", persistence.Message.c_str());
+            if (persistence.Status == api::ControlStatus::Failed) {
+                if (session.IsReady())
+                    ImGui::TextWrapped("The session is still open. Correct the storage issue and retry the operation.");
+                else if (ImGui::Button("Retry recovery"))
+                    session.Control(NativeCaller::Debug, api::RecoverWorld{});
+            }
+        }
         ImGui::End();
     }
     if (Visible) {

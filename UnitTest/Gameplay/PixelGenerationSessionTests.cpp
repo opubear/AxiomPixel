@@ -1,3 +1,4 @@
+#include "Runtime/Gameplay/Persistence/SessionStore.h"
 #include "../Support/TestAccess.h"
 #include "../Support/CheckpointFiles.h"
 #include "Runtime/Gameplay/GameSession/GameSession.h"

@@ -1,8 +1,6 @@
 #include "GameSession.h"
 
 namespace pixel {
-GameSession::~GameSession() { Worker.reset(); }
-
 void GameSession::EnableSimulationThread() {
     if (!Worker) Worker = std::make_unique<SimulationWorker>();
 }

@@ -20,7 +20,7 @@ M2.3 将会话元数据写入限制在完整提交边界；M4.6已接入[多领�
 
 `PixelGame::GameEnd`关闭WorldWill及模型工作并清理输入；直接Shutdown/析构不再保存。正常保存捕获的Thinking/Ready祈祷在下次加载时变为Interrupted，不恢复请求线程、超时或待执行提案。嵌入宿主要保存退出，必须先在帧间处理关闭请求。默认 Temporary 会话直接丢弃当前游戏进度；持久模式没有额外的“放弃保存退出”UI。
 
-Gameplay载荷当前为`PixelGameplay 6`，保存木棍实例、各自构式和地面位置；v1–v5的原人物程序迁移到一根木棍，满包时留在地面。唯一归属与迁移合同见[手持物品](../../.awtcontext/GlobalDoc/HandheldItems.md)。下文v7指独立的world.meta版本。
+Gameplay载荷当前为`PixelGameplay 7`，用独立版本的 HandheldItems 块保存木棍实例、各自构式和地面位置。v6 仍从旧位置读取这些字段；v1–v5的原人物程序迁移到一根木棍，满包时留在地面。唯一归属与迁移合同见[手持物品](../../.awtcontext/GlobalDoc/HandheldItems.md)。下文v7指独立的world.meta版本。
 
 ## v7 和兼容读取
 

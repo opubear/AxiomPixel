@@ -1,5 +1,6 @@
 #include "Dev/Debug/Garden/GardenScenario.h"
 #include "GameSession.h"
+#include "Runtime/Gameplay/Persistence/SessionStore.h"
 #include "Runtime/Gameplay/Actors/FormulaComponent.h"
 #include "Runtime/Gameplay/FormulaBridge/DefaultProcess.h"
 #include "Runtime/Gameplay/Items/HandheldItem.h"
@@ -10,24 +11,11 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <cstdlib>
 #include <exception>
-#include <random>
 #include <stdexcept>
 
 namespace pixel {
 namespace {
-uint64_t RuntimeNumber(const char *name, uint64_t fallback) {
-    const auto *value = std::getenv(name);
-    if (!value || !*value)
-        return fallback;
-    size_t consumed = 0;
-    const auto number = std::stoull(value, &consumed);
-    if (value[consumed] || value[0] == '-')
-        throw std::invalid_argument(std::string("invalid world setting: ") + name);
-    return number;
-}
-
 WorldRect InitialWindow(WorldPosition player, uint32_t edge) {
     const auto cell = player.Cell();
     const auto align = [&](int64_t value) {
@@ -38,21 +26,7 @@ WorldRect InitialWindow(WorldPosition player, uint32_t edge) {
 } // namespace
 
 WorldGenerationSettings GameSession::DefaultGeneration() {
-    WorldGenerationSettings settings;
-    settings.Kind = WorldGeneratorKind::Natural;
-    if (const auto *kind = std::getenv("PIXEL_WORLD_GENERATOR")) {
-        const std::string value(kind);
-        if (value == "flat") settings.Kind = WorldGeneratorKind::Flat;
-        else if (value != "natural") throw std::invalid_argument("PIXEL_WORLD_GENERATOR must be flat or natural");
-    }
-    if (std::getenv("PIXEL_WORLD_SEED")) {
-        settings.Seed = RuntimeNumber("PIXEL_WORLD_SEED", 0);
-    } else {
-        std::random_device random;
-        settings.Seed = (uint64_t(random()) << 32) ^ uint64_t(random());
-    }
-    settings.Version = settings.Kind == WorldGeneratorKind::Natural ? LatestNaturalGenerationVersion : 1;
-    return settings;
+    return LaunchSettings::ReadGeneration();
 }
 
 GameSession::GameSession(bool persistent, WorldGenerationSettings generation)
@@ -64,26 +38,27 @@ GameSession::GameSession(SessionMode mode, WorldGenerationSettings generation, s
 
 GameSession::GameSession(SessionMode mode, WorldGenerationSettings generation, std::shared_ptr<const MonsterCatalog> monsters,
                          items::PlayerProfile profile)
-    : Mode(mode), Profile(std::move(profile)), Monsters(std::move(monsters)), Characters(Monsters), NextGeneration(generation) {
+    : GameSession(mode, generation, std::move(monsters), std::move(profile),
+                  mode == SessionMode::Finite ? StreamOverrides{} : StreamOverrides::FromEnvironment()) {}
+
+GameSession::GameSession(SessionMode mode, WorldGenerationSettings generation, std::shared_ptr<const MonsterCatalog> monsters,
+                         items::PlayerProfile profile, StreamOverrides overrides)
+    : Mode(mode), Profile(std::move(profile)), Monsters(std::move(monsters)), Characters(Monsters), Overrides(overrides), NextGeneration(generation) {
     Formulas.BindActors(Characters);
     ValidateGenerationSettings(generation);
     items::ValidateCost(ForceEmitterCost());
     if (mode != SessionMode::Finite) {
-        const auto edge = RuntimeNumber("PIXEL_SIMULATION_WINDOW", storage::DefaultWindowEdge);
-        if (edge > 2048)
-            throw std::invalid_argument("simulation window must not exceed 2048 cells");
-        StreamConfiguration.WindowEdge = uint32_t(edge);
-        const auto budget = RuntimeNumber("PIXEL_WORLD_BUDGET_MIB", 512);
-        if (budget > UINT64_MAX / (1024 * 1024))
-            throw std::invalid_argument("world budget exceeds supported range");
-        StreamConfiguration.BudgetBytes = budget * 1024 * 1024;
+        StreamConfiguration.WindowEdge = Overrides.WindowEdge.value_or(storage::DefaultWindowEdge);
+        StreamConfiguration.BudgetBytes = Overrides.BudgetBytes.value_or(uint64_t{512} * 1024 * 1024);
         if (mode == SessionMode::Persistent) {
-            Store.emplace();
+            Store = std::make_unique<SessionStore>();
             if (Load()) return;
         }
     }
     Reset();
 }
+
+GameSession::~GameSession() { Worker.reset(); }
 
 void GameSession::InitializeScene() {
     const auto &generation = StreamConfiguration.Generation;
@@ -252,20 +227,20 @@ bool GameSession::Load() {
 }
 
 void GameSession::LoadDirectory(const std::filesystem::path &directory) {
-    const auto checkpoint = Store->ResolveCheckpoint(directory);
-    const auto data = Store->ReadMetadata(checkpoint);
+    const auto checkpoint = Store->ReadCheckpoint(directory);
+    const auto &data = checkpoint.Metadata;
     std::optional<GameplaySaveData> gameplay;
-    if (checkpoint != directory) {
-        try { gameplay = DecodeGameplayState(Store->ReadGameplayState(checkpoint)); }
+    if (checkpoint.Gameplay) {
+        try { gameplay = DecodeGameplayState(*checkpoint.Gameplay); }
         catch (const std::invalid_argument &error) { throw WorldStorageError(error.what()); }
         catch (const std::out_of_range &error) { throw WorldStorageError(error.what()); }
     }
     auto stream = StreamConfiguration;
-    if (!std::getenv("PIXEL_SIMULATION_WINDOW")) stream.WindowEdge = data.WindowEdge;
-    if (!std::getenv("PIXEL_WORLD_BUDGET_MIB")) stream.BudgetBytes = data.BudgetBytes;
+    stream.WindowEdge = Overrides.WindowEdge.value_or(data.WindowEdge);
+    stream.BudgetBytes = Overrides.BudgetBytes.value_or(data.BudgetBytes);
     stream.Generation = data.Generation;
     stream.SurfaceY = data.Generation.SurfaceY;
-    stream.Directory = Store->CreateWorkingDirectory(directory, checkpoint);
+    stream.Directory = Store->CreateWorkingDirectory(directory, checkpoint.Directory);
     Ready = false;
     ReplacingWorld();
     // These parameters came from disk; invalid settings are corrupt save data.

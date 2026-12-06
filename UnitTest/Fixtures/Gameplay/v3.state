@@ -1,0 +1,44 @@
+PixelGameplay 3
+0 1 1 1 0
+19 1
+18 0 0 0 511 508 0 0
+2 1 1
+1 1 4096 0 0
+1 0
+1 0
+"19
+Pixel.FormulaBridge
+2
+1
+1
+1
+1
+11
+legacy/tool
+64
+2a6c0f969ea6eeb28ae479e47c1725297b510208fcd92827acbd1ce7dad1b3e6
+1
+2
+30
+process 1; emit dig(cells(0));
+33
+17
+Pixel.ProcessHost
+1
+0
+0
+0
+0
+0
+
+"
+1 0 512 23 9
+3 1 0 1 4 0
+1 0
+"PixelKnowledge 1
+1 \"\" 1 1 0 0 0 0
+0 0
+"
+"PixelWorldWill 2
+1 0 0 0
+"

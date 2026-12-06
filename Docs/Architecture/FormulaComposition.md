@@ -112,7 +112,7 @@ F2点击 `Drop wooden stick`，玩家走近拾取后通过快捷格手持。F2�
 | Beacon pulses | 六次静止信标 | 发射点固定，每个存活45步，结束后隔15步再发；Actor附着仍可在three carriers手动示例验证 |
 | Wake launcher | `on_wake`包裹命中开采 | 左键先启动等待，600活动步内按`Wake player formulas`发射，超时不发射 |
 
-`Stop player formulas`停止以玩家为来源的运行实例及归属效果，`Clear running`清理所有承载者；两者均保留木棍上的程序。场景初始化／重置不再给人物装载构式；人物继续提供身体和施法来源。木棍拥有独立ProgramArtifact／版本，PixelGameplay 6保存每根木棍，v1–v5的当前人物程序迁移到木棍。方块适配、物品身份、事务和保存兼容的唯一合同见[手持物品](../../.awtcontext/GlobalDoc/HandheldItems.md)。显式Actor组件测试仍支持可选FormulaComponent，生产玩家不装配它；独立语言和Simulation不依赖物品接口。
+`Stop player formulas`停止以玩家为来源的运行实例及归属效果，`Clear running`清理所有承载者；两者均保留木棍上的程序。场景初始化／重置不再给人物装载构式；人物继续提供身体和施法来源。木棍拥有独立ProgramArtifact／版本，PixelGameplay 7 的 HandheldItems 块保存每根木棍，v1–v5的当前人物程序迁移到木棍。方块适配、物品身份、事务和保存兼容的唯一合同见[手持物品](../../.awtcontext/GlobalDoc/HandheldItems.md)。显式Actor组件测试仍支持可选FormulaComponent，生产玩家不装配它；独立语言和Simulation不依赖物品接口。
 
 专项测试覆盖装载零副作用、人物归属、旧实例版本保留、唤醒/停止、重置/读档、左右上下与近距离瞄准、跨块远坐标、左键按下/释放、暂停以及独立模拟线程提交。2026-11-09验证：15项不同CPU专项全部通过（Checkpoint新增断言后复测通过），Pixel和PixelRuntimeSmoke编译成功；原生`--formula-only`通过GPU读回与真实ImGui装载/左键施放/停止/唤醒。沙箱窗口服务不可用，原生复测使用允许访问窗口服务的执行环境；本机无Vulkan validation layer，本轮未跑全量CPU/GPU或AET。
 

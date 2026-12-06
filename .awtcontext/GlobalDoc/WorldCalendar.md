@@ -67,7 +67,7 @@ auto subscription = events.Subscribe<Events::ChangedSignature>(
 Day TickOfDay SecondsPerDay DaysPerSeason TimeScale
 ```
 
-五项全为十进制整数。v7检查负数、数值范围、缺失项与尾随内容；损坏文件报告存储错误，不静默回落到默认日历。日历与世界/Gameplay在同一个checkpoint世代捕获，保留精确刻度和自定义节奏。`PixelGameplay 6`、块格式与生成器版本均不变化。
+五项全为十进制整数。v7检查负数、数值范围、缺失项与尾随内容；损坏文件报告存储错误，不静默回落到默认日历。日历与世界/Gameplay在同一个checkpoint世代捕获，保留精确刻度和自定义节奏。日历接入时领域载荷为 v6，现行外层格式见[检查点合同](Checkpoints.md)。
 
 v2–v6没有日历，导入时使用春季第1天08:00、20分钟/日、7天/季、1倍；保留原物理Tick与余量，不根据历史模拟时间反算日期。v6保留全局暂停，v2–v5仍按已有兼容规则忽略旧环境暂停。下一次保存升级world.meta为v7。
 

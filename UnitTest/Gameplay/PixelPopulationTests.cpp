@@ -240,8 +240,9 @@ void WaitingAndLegacyMigration() {
     Check(entry != legacy.Decisions.end() && entry->Actor == id, "legacy migration followed the player's new location");
     GameplaySaveData old; old.PlayerBag = items::ContainerId{1}; old.Programs = "{}";
     auto wire = EncodeGameplayState(old);
-    Check(wire.ends_with("1 0 0\n1 0 0\n"), "unexpected empty population encoding");
-    wire.resize(wire.size() - 12); wire.replace(0, 15, "PixelGameplay 4");
+    const auto population = wire.rfind("\n1 0 0\nHandheldItems ");
+    Check(population != std::string::npos, "missing regional population marker");
+    wire.resize(population + 1); wire.replace(0, 15, "PixelGameplay 4");
     Check(DecodeGameplayState(wire).Population.Version == 0, "old gameplay format did not request migration");
     std::cout << "Partial loading, occupancy, capacity retry, pins and legacy migration passed\n";
 }

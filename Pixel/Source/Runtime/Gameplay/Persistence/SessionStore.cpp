@@ -246,6 +246,13 @@ void SessionStore::SelectWorld(const std::filesystem::path &directory) const {
     CommitFile(Root / "current.txt", [&](auto &out) { out << directory.filename().string() << '\n'; });
 }
 
+StoredCheckpoint SessionStore::ReadCheckpoint(const std::filesystem::path &worldDirectory) const {
+    const auto directory = ResolveCheckpoint(worldDirectory);
+    StoredCheckpoint checkpoint{directory, ReadMetadata(directory), std::nullopt};
+    if (directory != worldDirectory) checkpoint.Gameplay = ReadGameplayState(directory);
+    return checkpoint;
+}
+
 SessionSaveData SessionStore::ReadMetadata(const std::filesystem::path &directory) const {
     std::ifstream input(directory / "world.meta");
     input.exceptions(std::ios::failbit | std::ios::badbit);

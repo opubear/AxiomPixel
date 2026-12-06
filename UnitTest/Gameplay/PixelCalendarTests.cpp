@@ -1,3 +1,4 @@
+#include "Runtime/Gameplay/Persistence/SessionStore.h"
 #include "Runtime/Render/CalendarLighting.h"
 #include "Runtime/Render/GamePresentation.h"
 #include "Runtime/Gameplay/UI/InventoryUI.h"

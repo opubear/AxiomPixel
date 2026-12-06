@@ -11,6 +11,7 @@
 
 namespace pixel {
 namespace {
+constexpr size_t MaximumGameplayBytes = 8 * 1024 * 1024;
 template<class T> void Read(std::istream &in, T &value) {
     in >> std::ws;
     if constexpr (std::is_unsigned_v<T>)
@@ -95,12 +96,63 @@ ActorRecord ReadActor(std::istream &in, unsigned version) {
     }
     return actor;
 }
+std::string EncodeHandheldItems(const GameplaySaveData &state) {
+    std::ostringstream out;
+    out << std::setprecision(std::numeric_limits<double>::max_digits10);
+    out << state.Inventory.NextInstance << ' ' << state.GroundBag.Value << ' ' << state.DroppedItems.size() << '\n';
+    for (const auto &drop : state.DroppedItems) {
+        out << uint32_t(drop.Item.Item) << ' ' << drop.Item.Instance << ' ';
+        WritePosition(out, drop.Position);
+        out << '\n';
+    }
+    for (const auto &container : state.Inventory.Containers) {
+        out << container.Instances.size() << '\n';
+        for (const auto &item : container.Instances) {
+            if (!item.Formula) throw std::logic_error("tool is missing its formula");
+            checkpoint::Writer encoded;
+            checkpoint::Write(encoded, *item.Formula);
+            out << uint32_t(item.Ref.Item) << ' ' << item.Ref.Instance << ' ' << item.FormulaVersion << ' '
+                << std::quoted(encoded.Finish()) << '\n';
+        }
+    }
+    return std::move(out).str();
+}
+
+void ReadHandheldItems(std::istream &in, GameplaySaveData &state) {
+    ReadAll(in, state.Inventory.NextInstance, state.GroundBag.Value);
+    state.DroppedItems.resize(Count(in, items::Inventory::MaximumInstancesPerContainer));
+    for (auto &drop : state.DroppedItems) {
+        uint32_t kind;
+        ReadAll(in, kind, drop.Item.Instance);
+        drop.Item.Item = items::ItemId(kind);
+        drop.Position = ReadPosition(in);
+    }
+    for (auto &container : state.Inventory.Containers) {
+        container.Instances.resize(Count(in, items::Inventory::MaximumInstancesPerContainer));
+        for (auto &item : container.Instances) {
+            uint32_t kind;
+            std::string encoded;
+            ReadAll(in, kind, item.Ref.Instance, item.FormulaVersion);
+            item.Ref.Item = items::ItemId(kind);
+            if (!(in >> std::quoted(encoded)) || encoded.size() > 32768)
+                throw WorldStorageError("invalid saved item formula");
+            try {
+                checkpoint::Reader reader(encoded);
+                item.Formula = checkpoint::ReadProgram(reader);
+                reader.End();
+            } catch (const std::invalid_argument &error) {
+                throw WorldStorageError(error.what());
+            }
+        }
+    }
+}
+
 }
 
 std::string EncodeGameplayState(const GameplaySaveData &state) {
     std::ostringstream out;
     out << std::setprecision(std::numeric_limits<double>::max_digits10);
-    out << "PixelGameplay 6\n" << state.Tick << ' ' << state.Revision << ' ' << state.PlayerBag.Value
+    out << "PixelGameplay 7\n" << state.Tick << ' ' << state.Revision << ' ' << state.PlayerBag.Value
         << ' ' << state.LastAim[0] << ' ' << state.LastAim[1] << '\n';
     out << state.Actors.NextId << ' ' << state.Actors.Records.size() << '\n';
     for (const auto &actor : state.Actors.Records) WriteActor(out, actor);
@@ -155,34 +207,20 @@ std::string EncodeGameplayState(const GameplaySaveData &state) {
         out << entry.Site.AnchorX << ' ' << uint32_t(entry.Site.Kind) << ' ' << std::quoted(entry.Site.Species)
             << ' ' << entry.Actor.Value << '\n';
     for (const auto &actor : population.Dormant) WriteActor(out, actor);
-    out << state.Inventory.NextInstance << ' ' << state.GroundBag.Value << ' ' << state.DroppedItems.size() << '\n';
-    for (const auto &drop : state.DroppedItems) {
-        out << uint32_t(drop.Item.Item) << ' ' << drop.Item.Instance << ' ';
-        WritePosition(out, drop.Position);
-        out << '\n';
-    }
-    for (const auto &container : state.Inventory.Containers) {
-        out << container.Instances.size() << '\n';
-        for (const auto &item : container.Instances) {
-            if (!item.Formula) throw std::logic_error("tool is missing its formula");
-            checkpoint::Writer encoded;
-            checkpoint::Write(encoded, *item.Formula);
-            out << uint32_t(item.Ref.Item) << ' ' << item.Ref.Instance << ' ' << item.FormulaVersion << ' '
-                << std::quoted(encoded.Finish()) << '\n';
-        }
-    }
+    const auto tools = EncodeHandheldItems(state);
+    out << "HandheldItems 1 " << tools.size() << '\n' << tools;
     auto payload = out.str();
-    if (payload.size() > 8 * 1024 * 1024) throw WorldStorageError("oversized gameplay checkpoint");
+    if (payload.size() > MaximumGameplayBytes) throw WorldStorageError("oversized gameplay checkpoint");
     return payload;
 }
 
 GameplaySaveData DecodeGameplayState(std::string_view payload) {
-    if (payload.size() > 8 * 1024 * 1024) throw WorldStorageError("oversized gameplay checkpoint");
+    if (payload.size() > MaximumGameplayBytes) throw WorldStorageError("oversized gameplay checkpoint");
     std::istringstream in{std::string(payload)};
     std::string magic;
     unsigned version = 0;
     ReadAll(in, magic, version);
-    if (magic != "PixelGameplay" || version < 1 || version > 6) throw WorldStorageError("unsupported gameplay checkpoint");
+    if (magic != "PixelGameplay" || version < 1 || version > 7) throw WorldStorageError("unsupported gameplay checkpoint");
     GameplaySaveData state;
     ReadAll(in, state.Tick, state.Revision, state.PlayerBag.Value, state.LastAim[0], state.LastAim[1]);
     if (!state.Revision || state.Revision == UINT64_MAX || state.Tick == UINT64_MAX
@@ -272,33 +310,20 @@ GameplaySaveData DecodeGameplayState(std::string_view payload) {
     } else {
         state.Population.Version = 0;
     }
-    if (version >= 6) {
-        ReadAll(in, state.Inventory.NextInstance, state.GroundBag.Value);
-        state.DroppedItems.resize(Count(in, items::Inventory::MaximumInstancesPerContainer));
-        for (auto &drop : state.DroppedItems) {
-            uint32_t kind;
-            ReadAll(in, kind, drop.Item.Instance);
-            drop.Item.Item = items::ItemId(kind);
-            drop.Position = ReadPosition(in);
-        }
-        for (auto &container : state.Inventory.Containers) {
-            container.Instances.resize(Count(in, items::Inventory::MaximumInstancesPerContainer));
-            for (auto &item : container.Instances) {
-                uint32_t kind;
-                std::string encoded;
-                ReadAll(in, kind, item.Ref.Instance, item.FormulaVersion);
-                item.Ref.Item = items::ItemId(kind);
-                if (!(in >> std::quoted(encoded)) || encoded.size() > 32768)
-                    throw WorldStorageError("invalid saved item formula");
-                try {
-                    checkpoint::Reader reader(encoded);
-                    item.Formula = checkpoint::ReadProgram(reader);
-                    reader.End();
-                } catch (const std::invalid_argument &error) {
-                    throw WorldStorageError(error.what());
-                }
-            }
-        }
+    if (version == 6) ReadHandheldItems(in, state);
+    if (version >= 7) {
+        std::string tag;
+        uint32_t blockVersion;
+        ReadAll(in, tag, blockVersion);
+        if (tag != "HandheldItems" || blockVersion != 1) throw WorldStorageError("unsupported handheld item block");
+        const auto length = Count(in, MaximumGameplayBytes);
+        if (in.get() != '\n' || length > payload.size()) throw WorldStorageError("invalid handheld item block length");
+        std::string block(length, '\0');
+        if (!in.read(block.data(), length)) throw WorldStorageError("truncated handheld item block");
+        std::istringstream contents(std::move(block));
+        ReadHandheldItems(contents, state);
+        contents >> std::ws;
+        if (!contents.eof()) throw WorldStorageError("unexpected handheld item block data");
     }
     in >> std::ws;
     if (!in.eof()) throw WorldStorageError("unexpected gameplay checkpoint data");
