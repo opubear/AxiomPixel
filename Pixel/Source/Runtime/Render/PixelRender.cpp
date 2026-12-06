@@ -3,6 +3,7 @@
 #include "Runtime/Gameplay/UI/GameMenuUI.h"
 #include "Dev/Debug/Performance/FrameProfiler.h"
 #include <utility>
+#include <chrono>
 
 PixelRender::PixelRender(DynamicRHI &rhi, GridTextureCatalog catalog,
                          std::function<void(WorldGridFrame &)> input, std::string postShader,
@@ -60,7 +61,8 @@ void PixelRender::Initialize() {
         Resources.MonsterUpload = RHI.CreateUploadBuffer(image.Pixels.size());
         Resources.MonsterUpload->Write(image.Pixels);
     }
-    Resources.Pool = RHI.CreateImageDescriptorPool(13 * slots, 24 * slots, 5 * slots);
+    const uint32_t atlasSets = MonsterArt ? 1 : 0;
+    Resources.Pool = RHI.CreateImageDescriptorPool(11 * slots + atlasSets, 17 * slots + atlasSets, 5 * slots);
     Resources.Frames.resize(slots);
     for (auto &frame : Resources.Frames) {
         constexpr uint64_t initialBytes = uint64_t(Grid2D::RegionSize) * Grid2D::RegionSize * sizeof(uint32_t);
@@ -121,8 +123,6 @@ void PixelRender::CreateColorTargets() {
         frame.WindSet.reset();
         frame.WindPostSet.reset();
         frame.WindCharacterSet.reset();
-        frame.FormulaToMonsterSet.reset();
-        frame.MonsterToFormulaSet.reset();
         frame.FormulaSet.reset();
         frame.WindFormulaSet.reset();
         frame.FormulaPostSet.reset();
@@ -139,7 +139,6 @@ void PixelRender::CreateColorTargets() {
         frame.Color = RHI.CreateTexture({Resources.Extent.Width, Resources.Extent.Height, 1, RHITextureFormat::RGBA8UNorm, false, true});
         frame.WindColor = RHI.CreateTexture({Resources.Extent.Width, Resources.Extent.Height, 1, RHITextureFormat::RGBA8UNorm, false, true});
         frame.FormulaColor = RHI.CreateTexture({Resources.Extent.Width, Resources.Extent.Height, 1, RHITextureFormat::RGBA8UNorm, false, true});
-        if (MonsterArt) frame.MonsterColor = RHI.CreateTexture({Resources.Extent.Width, Resources.Extent.Height, 1, RHITextureFormat::RGBA8UNorm, false, true});
         frame.CharacterColor = RHI.CreateTexture({Resources.Extent.Width, Resources.Extent.Height, 1, RHITextureFormat::RGBA8UNorm, false, true});
     }
     if (!Resources.WorldPipeline)
@@ -148,13 +147,17 @@ void PixelRender::CreateColorTargets() {
         Resources.WindPipeline = Wind.CreatePipeline(RHI, *Resources.Frames.front().WindColor);
     if (!Resources.FormulaPipeline)
         Resources.FormulaPipeline = SceneObjects.CreatePipeline(RHI, *Resources.Frames.front().FormulaColor);
+    if (Resources.MonsterTexture && !Resources.MonsterPipeline) {
+        Resources.MonsterPipeline = SceneObjects.CreateMonsterPipeline(RHI, *Resources.Frames.front().FormulaColor);
+        const std::array atlas{RHIImageBinding{0, Resources.MonsterTexture.get()}};
+        Resources.MonsterSet = RHI.CreateImageDescriptorSet(*Resources.Pool, *Resources.MonsterPipeline, atlas);
+    }
     if (!Resources.CharacterPipeline)
         Resources.CharacterPipeline = Character.CreatePipeline(RHI, *Resources.Frames.front().CharacterColor);
     Resources.PostPipeline = PostProcess.CreatePipeline(RHI, PostShader);
     for (auto &frame : Resources.Frames) {
         const std::array bindings{RHIImageBinding{0, frame.Color.get()}, RHIImageBinding{1, nullptr, Resources.Sampler.get()}};
         frame.PostSet = RHI.CreateImageDescriptorSet(*Resources.Pool, *Resources.PostPipeline, bindings);
-        const std::array characterBindings{RHIImageBinding{0, frame.Color.get()}};
         auto *characterTexture = Resources.CharacterTexture ? Resources.CharacterTexture.get() : Resources.Materials.get();
         const std::array characterArtBindings{RHIImageBinding{0, frame.Color.get()}, RHIImageBinding{1, characterTexture}};
         frame.CharacterSet = RHI.CreateImageDescriptorSet(*Resources.Pool, *Resources.CharacterPipeline, characterArtBindings);
@@ -164,20 +167,12 @@ void PixelRender::CreateColorTargets() {
         frame.WindSet = RHI.CreateImageDescriptorSet(*Resources.Pool, *Resources.WindPipeline, windBindings);
         const std::array windPostBindings{RHIImageBinding{0, frame.WindColor.get()}, RHIImageBinding{1, nullptr, Resources.Sampler.get()}};
         frame.WindPostSet = RHI.CreateImageDescriptorSet(*Resources.Pool, *Resources.PostPipeline, windPostBindings);
-        const std::array windCharacterBindings{RHIImageBinding{0, frame.WindColor.get()}};
         const std::array windCharacterArtBindings{RHIImageBinding{0, frame.WindColor.get()}, RHIImageBinding{1, characterTexture}};
         frame.WindCharacterSet = RHI.CreateImageDescriptorSet(*Resources.Pool, *Resources.CharacterPipeline, windCharacterArtBindings);
-        auto *monsterTexture = Resources.MonsterTexture ? Resources.MonsterTexture.get() : Resources.Materials.get();
-        const std::array sceneBindings{RHIImageBinding{0, frame.Color.get()}, RHIImageBinding{1, monsterTexture}};
-        const std::array windSceneBindings{RHIImageBinding{0, frame.WindColor.get()}, RHIImageBinding{1, monsterTexture}};
+        const std::array sceneBindings{RHIImageBinding{0, frame.Color.get()}};
+        const std::array windSceneBindings{RHIImageBinding{0, frame.WindColor.get()}};
         frame.FormulaSet = RHI.CreateImageDescriptorSet(*Resources.Pool, *Resources.FormulaPipeline, sceneBindings);
         frame.WindFormulaSet = RHI.CreateImageDescriptorSet(*Resources.Pool, *Resources.FormulaPipeline, windSceneBindings);
-        if (MonsterArt) {
-            const std::array formulaToMonster{RHIImageBinding{0, frame.FormulaColor.get()}, RHIImageBinding{1, monsterTexture}};
-            const std::array monsterToFormula{RHIImageBinding{0, frame.MonsterColor.get()}, RHIImageBinding{1, monsterTexture}};
-            frame.FormulaToMonsterSet = RHI.CreateImageDescriptorSet(*Resources.Pool, *Resources.FormulaPipeline, formulaToMonster);
-            frame.MonsterToFormulaSet = RHI.CreateImageDescriptorSet(*Resources.Pool, *Resources.FormulaPipeline, monsterToFormula);
-        }
         const std::array formulaBindings{RHIImageBinding{0, frame.FormulaColor.get()}, RHIImageBinding{1, characterTexture}};
         frame.FormulaCharacterSet = RHI.CreateImageDescriptorSet(*Resources.Pool, *Resources.CharacterPipeline, formulaBindings);
         const std::array formulaPostBindings{RHIImageBinding{0, frame.FormulaColor.get()}, RHIImageBinding{1, nullptr, Resources.Sampler.get()}};
@@ -213,8 +208,16 @@ void PixelRender::Draw() {
         World.Record(commands, context);
         if (frame.HasWind)
             Wind.Record(commands, context);
-        if (frame.HasFormula)
+        if (MeasureScene) {
+            SceneTime = commands.BeginTimestamp();
+            const auto begin = std::chrono::steady_clock::now();
+            if (frame.HasFormula)
+                SceneObjects.Record(commands, context);
+            SceneCpuUs = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - begin).count();
+            commands.EndTimestamp(SceneTime);
+        } else if (frame.HasFormula) {
             SceneObjects.Record(commands, context);
+        }
         if (frame.HasCharacter)
             Character.Record(commands, context);
         PostProcess.Record(commands, context, [this, slot](RHICommandList &overlay) {
@@ -250,6 +253,7 @@ void PixelRender::Clear() {
     SetOverlayDrawCallback({});
     Published.reset();
     Resources.Frames.clear();
+    Resources.MonsterSet.reset();
     Resources.Pool.reset();
     Resources.PostPipeline.reset();
     Resources.LightPostPipeline.reset();
@@ -257,6 +261,7 @@ void PixelRender::Clear() {
     Resources.CharacterPipeline.reset();
     Resources.WindPipeline.reset();
     Resources.FormulaPipeline.reset();
+    Resources.MonsterPipeline.reset();
     Resources.MaterialUpload.reset();
     Resources.Materials.reset();
     Resources.BackgroundUpload.reset();

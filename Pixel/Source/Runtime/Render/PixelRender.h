@@ -10,7 +10,7 @@
 #include <memory>
 #include <string>
 
-namespace pixel::testing { struct LightingRenderAccess; }
+namespace pixel::testing { struct SceneRenderAccess; }
 
 // The publisher fills owned N-1 CPU data at the synchronized frame boundary.
 // Draw runs concurrently with game Tick N and never calls either publisher.
@@ -38,14 +38,17 @@ class PixelRender final : public RenderPolicyInterface {
     pixel::performance::MemoryUsage DevicePresentationMemory() const {
         return Published ? Published->GetDeviceMemoryUsage() : pixel::performance::MemoryUsage{};
     }
-    uint64_t FormulaTargetBytes() const { return uint64_t(Resources.Extent.Width) * Resources.Extent.Height * 4 * Resources.Frames.size() * (MonsterArt ? 2 : 1); }
+    uint64_t FormulaTargetBytes() const { return uint64_t(Resources.Extent.Width) * Resources.Extent.Height * 4 * Resources.Frames.size(); }
     const RHITexture &SceneColor(uint32_t slot) const;
     const RHITexture &WorldColor(uint32_t slot) const;
     // Borrowed until the next FrameBegin or Clear, including after Draw.
     WorldGridFrameView PublishedFrame() const;
 
   private:
-    friend struct pixel::testing::LightingRenderAccess;
+    friend struct pixel::testing::SceneRenderAccess;
+    bool MeasureScene = false;
+    RHITimestampTicket SceneTime{};
+    double SceneCpuUs = 0;
     DynamicRHI &RHI;
     GridTextureCatalog Catalog;
     std::function<void(WorldGridFrame &)> Input;

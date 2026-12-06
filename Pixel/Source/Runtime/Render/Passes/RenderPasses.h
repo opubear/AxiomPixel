@@ -34,6 +34,7 @@ class SceneObjectsPass {
   public:
     bool Enabled(const WorldGridFrameView &input) const;
     std::unique_ptr<RHIPipeline> CreatePipeline(DynamicRHI &rhi, RHITexture &target) const;
+    std::unique_ptr<RHIPipeline> CreateMonsterPipeline(DynamicRHI &rhi, RHITexture &target) const;
     void Record(RHICommandList &commands, const RenderPassContext &context) const;
 };
 

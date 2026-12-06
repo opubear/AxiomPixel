@@ -32,7 +32,12 @@
 #include <thread>
 
 namespace pixel::testing {
-struct LightingRenderAccess {
+struct SceneRenderAccess {
+    static void MeasureScene(PixelRender &policy) { policy.MeasureScene = true; }
+    static std::array<double, 2> Times(PixelRender &policy) {
+        const auto result = policy.RHI.ReadTimestamp(policy.SceneTime);
+        return {policy.SceneCpuUs, result.Status == RHITimestampStatus::Ready ? result.Nanoseconds / 1000.0 : -1.0};
+    }
     static const RHITexture &Lightmap(const PixelRender &policy, uint32_t slot) {
         return *policy.Resources.Frames.at(slot).Lights->Texture;
     }
@@ -453,7 +458,7 @@ void LightingGpu() {
         const auto token = Draw(app);
         app.Engine->WaitIdle();
         const auto frame = policy->PublishedFrame();
-        const auto &mask = pixel::testing::LightingRenderAccess::Lightmap(*policy, token.Slot);
+        const auto &mask = pixel::testing::SceneRenderAccess::Lightmap(*policy, token.Slot);
         const auto lit = [&](size_t x, size_t y) {
             const auto samples = frame.Lights.SamplesPerCell;
             return frame.Lights.Texels[y * samples * mask.Desc.Width + x * samples][0];
@@ -472,7 +477,7 @@ void LightingGpu() {
     const auto opened = Draw(app);
     app.Engine->WaitIdle();
     const auto openedFrame = policy->PublishedFrame();
-    const auto &openedMask = pixel::testing::LightingRenderAccess::Lightmap(*policy, opened.Slot);
+    const auto &openedMask = pixel::testing::SceneRenderAccess::Lightmap(*policy, opened.Slot);
     const LightmapPostCheck check{openedMask, openedFrame};
     VerifyPostShader(*app.Engine, policy->SceneColor(opened.Slot), openedFrame.Post, &check);
     field = true;
@@ -2014,7 +2019,7 @@ void MonsterAnimationGpu() {
     pixel::ArtAssetStore store(AssetLoader::LoadContentFile);
     const auto art = store.LoadMonsters();
     std::vector<MonsterDraw> draws;
-    bool field = false;
+    bool field = false, checkLayers = false;
     GridView2D view;
     view.Background = {.25f, .55f, .85f, 1};
     PixelRender *policy = nullptr;
@@ -2027,6 +2032,12 @@ void MonsterAnimationGpu() {
                 uint32_t(std::ceil(extent.Height / view.CellSizePixels[1])));
             frame.View = view;
             frame.MonsterDraws = draws;
+            frame.GardenDraws.clear();
+            frame.ActorDraws.clear();
+            if (checkLayers) {
+                frame.GardenDraws.push_back({{80, 80, 75, 70}, {0, 1, 0, 1}});
+                frame.ActorDraws.push_back({{80, 80, 70, 5}, {1, 0, 0, 1}, 1});
+            }
             frame.DisplayMode = field ? GridDisplayMode::ForceField : GridDisplayMode::Materials;
             std::fill(frame.Cells().begin(), frame.Cells().end(), field ? 0x8080FF : 0);
         }, "Pixel2DPostProcess.fs", nullptr, nullptr, pixel::render::CanvasOverlay::Publisher{}, art);
@@ -2049,6 +2060,7 @@ void MonsterAnimationGpu() {
                 std::array<float, 3> expected{.25f, .55f, .85f};
                 // Every offscreen target stores linear UNorm; model its rounding.
                 for (auto &c : expected) c = std::round(c * 255) / 255;
+                if (checkLayers && x >= 5 && x < 155 && y >= 10 && y < 150) expected = {0, 1, 0};
                 for (const auto &draw : draws) {
                     const float u = (x + .5f - draw.Bounds[0]) / draw.Bounds[2];
                     const float v = (y + .5f - draw.Bounds[1]) / draw.Bounds[3];
@@ -2062,6 +2074,7 @@ void MonsterAnimationGpu() {
                     for (size_t c = 0; c < 3; ++c)
                         expected[c] = std::round((expected[c] * (1 - rgba[3] / 255.f) + Linear(rgba[c]) * rgba[3] / 255.f) * 255) / 255;
                 }
+                if (checkLayers && x >= 10 && x < 150 && y >= 75 && y < 85) expected = {1, 0, 0};
                 const auto at = (size_t(y) * extent.Width + x) * 4;
                 for (size_t c = 0; c < 3; ++c)
                     if (std::abs(int(pixels[at+c]) - int(std::lround(expected[c] * 255))) > 2)
@@ -2084,14 +2097,37 @@ void MonsterAnimationGpu() {
             }
         }
     }
-    // Exercise both ping-pong parities and overlapping sprites.
+    // Exercise consecutive overlapping sprites with different alpha and animation states.
     for (const auto *id : {"slime", "mushroom", "bat"}) {
         const auto &v = art->Require(id);
         const auto f = v.Clips.at(v.States.at("Hurt")).Frames.back();
         draws.push_back({{25.75f, 34.25f, float(f[2] * 2), float(f[3] * 2)}, f, true, uint64_t(draws.size() + 1)});
         verify();
     }
+    const auto sampleDraw = draws.back();
+    for (size_t count : {0u, 1u, 2u, 3u, 24u}) {
+        draws.clear();
+        for (size_t i = 0; i < count; ++i) {
+            auto draw = sampleDraw;
+            draw.Bounds[0] += float((i % 6) * 45);
+            draw.Bounds[1] += float((i / 6) * 45);
+            draws.push_back(draw);
+        }
+        verify();
+        if (!std::getenv("PIXEL_MONSTER_BENCHMARK")) continue;
+        pixel::testing::SceneRenderAccess::MeasureScene(*policy);
+        for (int iteration = 0; iteration < 35; ++iteration) {
+            Draw(app);
+            rhi.WaitIdle();
+            const auto times = pixel::testing::SceneRenderAccess::Times(*policy);
+            const auto extent = rhi.GetPresentationExtent();
+            if (iteration >= 5)
+                std::cout << "monster_sample," << count << "," << extent.Width << "," << extent.Height
+                          << "," << times[0] << "," << times[1] << "\n";
+        }
+    }
     Require(partialSamples > 0, "monster GPU checks missed translucent source pixels");
+    checkLayers = true;
     const auto frozen = verify();
     Require(verify() == frozen, "monster atlas or scene changed between frame slots");
     field = true;
