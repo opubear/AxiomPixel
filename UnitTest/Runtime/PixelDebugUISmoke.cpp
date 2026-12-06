@@ -59,20 +59,7 @@ void MovePointer(Axiom &app, ImVec2 p) {
     auto *platform = engine.GetPlatform();
     // GLFW ignores warps on unfocused windows. Button callbacks snapshot the
     // native cursor, so acquire focus and verify it before the synthetic click.
-    auto *window = platform->GetWindows();
-    if (!glfwGetWindowAttrib(window, GLFW_FOCUSED)) glfwFocusWindow(window);
-    platform->PollEvents();
-    double x = 0, y = 0;
-    for (int attempt = 0; attempt < 50; ++attempt) {
-        glfwSetCursorPos(window, p.x, p.y);
-        platform->PollEvents();
-        glfwGetCursorPos(window, &x, &y);
-        if (std::abs(x - p.x) < 1 && std::abs(y - p.y) < 1) break;
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
-    }
-    if (std::abs(x - p.x) >= 1 || std::abs(y - p.y) >= 1)
-        throw std::runtime_error("native cursor did not reach the UI fixture target: requested "
-            + std::to_string(p.x) + "," + std::to_string(p.y) + "; actual " + std::to_string(x) + "," + std::to_string(y));
+    MovePixelSmokeCursor(*platform, p.x, p.y, "UI");
     platform->OnCursorPosCallback(p.x, p.y);
 }
 void ClickButton(Axiom &app, ImVec2 p, int button, int mods = 0) {

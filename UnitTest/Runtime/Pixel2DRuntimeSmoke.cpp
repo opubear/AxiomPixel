@@ -1488,26 +1488,7 @@ void BasicWorldGameplay() {
         const double px = (x + .5) * input->GetView().CellSizePixels[0] - input->GetView().OriginPixels[0];
         const double py = (y + .5) * input->GetView().CellSizePixels[1] - input->GetView().OriginPixels[1];
         Require(px >= 0 && py >= 0 && px < fw && py < fh, "test clicked a non-visible cell");
-        // GLFW ignores cursor warps on unfocused windows. The button callback
-        // snapshots the native position, so establish it before queuing clicks.
-        auto *window = platform->GetWindows();
-        if (!glfwGetWindowAttrib(window, GLFW_FOCUSED)) glfwFocusWindow(window);
-        platform->PollEvents();
-        const double targetX = px * ww / fw, targetY = py * wh / fh;
-        double actualX = 0, actualY = 0;
-        for (int attempt = 0; attempt < 50; ++attempt) {
-            if (!glfwGetWindowAttrib(window, GLFW_FOCUSED)) glfwFocusWindow(window);
-            glfwSetCursorPos(window, targetX, targetY);
-            platform->PollEvents();
-            glfwGetCursorPos(window, &actualX, &actualY);
-            if (std::abs(actualX - targetX) < 1 && std::abs(actualY - targetY) < 1) break;
-            std::this_thread::sleep_for(std::chrono::milliseconds(2));
-        }
-        if (std::abs(actualX - targetX) >= 1 || std::abs(actualY - targetY) >= 1)
-            throw std::runtime_error("native cursor did not reach the world fixture target: requested "
-                + std::to_string(targetX) + "," + std::to_string(targetY) + "; actual "
-                + std::to_string(actualX) + "," + std::to_string(actualY)
-                + "; focused=" + std::to_string(glfwGetWindowAttrib(window, GLFW_FOCUSED)));
+        MovePixelSmokeCursor(*platform, px * ww / fw, py * wh / fh, "world");
     };
     auto queueClick = [&](uint32_t x, uint32_t y, int button) {
         moveCursorToCell(x, y);
