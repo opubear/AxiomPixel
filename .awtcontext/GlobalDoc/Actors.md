@@ -6,6 +6,8 @@ Session 拥有 `Actors` 集合，统一维护角色身份、句柄和提交修�
 
 生产玩家的默认构式已迁至手持木棍，初始化、重置和新档恢复不再装配FormulaComponent。该可选组件与瞄准几何仍保留为显式Actor能力及测试接点；玩家操作和旧档迁移以[手持物品合同](HandheldItems.md)为准。
 
+2026 年 12 月的混合角色负载测量支持保留当前组件查询与 256 槽上限。[采样方法及结果](../../Docs/Architecture/RuntimeReviewEvidence-2026-12.md)
+
 ## 状态与身份
 
 `Actor` 独占组件容器，以 `AddComponent<T>(args...)` 构造组件、`GetComponent<T>()` 查询具体类型；同一类型不能重复添加，缺失查询返回空。组件继承 `Component`，构造时获得所属 Actor，`GetOwner()` 仅提供只读访问。Actor 与 Component 不可复制或移动；组件通过 `unique_ptr` 管理，集合扩容不会改变任何 Actor 及组件的地址。删除对象、清空集合或恢复检查点会销毁旧 Actor 及全部组件，装备更新则复用已有构式组件。
