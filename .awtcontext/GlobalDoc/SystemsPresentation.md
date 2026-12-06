@@ -6,6 +6,8 @@
 
 画面应让玩家辨别地区、材料、生物和动作结果；普通游戏界面服务操作，调试视图服务开发验证。世界缩放、UI缩放和世界物理尺度独立，改变画面大小不能改变碰撞或资源规则。
 
+已在 macOS 验证一次已提交的开采动作可触发一次声音。正式游戏仍以画面反馈，音频设备接入暂缓。[音效探查与边界](../../Docs/Architecture/RuntimeReviewEvidence-2026-12.md)
+
 ## 当前呈现分层
 
 | 层 | 已实现 | 现行合同或配置 |
@@ -42,9 +44,9 @@
 
 三线程、帧槽、发布与关闭合同见[隔帧并行](../../Docs/Architecture/ParallelFrames.md)和[独立模拟线程](../../Docs/Architecture/SimulationThread.md)。
 
-引擎底层已加入 FreeType/HarfBuzz 字体模块，支持 UTF-8 文本段塑形、灰度字形缓存与原生 RHI 绘制，依赖从 `Axiom/ThirdParty` 子模块编译。Pixel 菜单／背包仍使用现有像素画布文字，游戏默认字体和多语言段落布局尚未接线；接口、混排限制与 2026-11-11 的 CPU／GPU 验证见[引擎字体合同](../../Axiom/Source/Render/Text/README.md)。
+菜单、背包和育圃指南使用引擎 FreeType/HarfBuzz 塑形，将随游戏分发的中英文字体字形绘入原生画布。文字与命中区域共享 UI 缩放。[引擎字体合同](../../Axiom/Source/Render/Text/README.md)
 
-引擎另提供 [LocalizedString 与本地化目录](../../Axiom/Source/Localization/README.md)：`Axiom/Content/Localization` 已有英文、中文及地区覆盖示例，支持语言切换与缺失译文回退，解析结果进入字体。此能力尚未迁移 Pixel 文案；游戏自己的语言表、语言选择界面、完整内容翻译和多语言排版仍待接入。
+原生菜单可切换中文和英文。启动时 `PIXEL_UI_LOCALE=zh_CN.UTF-8` 可选用中文，空值或无效配置回退到英文。地区译文按引擎的语言回退顺序查找。育圃指南显示存储错误时保留原始诊断，绘制时给不可显示的字节加上占位符。开发面板沿用自身文案。[本地化目录](../../Pixel/Content/Localization) · [原生界面合同](NativeInventoryUI.md)
 
 ## 资产管理与交付
 
@@ -66,6 +68,8 @@ python3 RawData/Environment/Biomes/install_runtime.py
 ```
 
 怪物来源与恢复见[怪物素材说明](../../RawData/Monsters/README.md)。旧森林背景、自然材质和玩家仍依赖本地ArtRaw原件及其记录，目前没有覆盖所有运行资产的统一恢复命令。缺失资源应报告并恢复，不能静默用候选图或空白替代。
+
+游戏启动时遇到坏美术清单或 PNG，会指出清单和具体错误；恢复相关 Content 文件后重新启动。检查失败的清单可以在同一资源存储对象内重新读取。
 
 共享资产缓存避免反复解码和上传；成功载入的资源目前不支持热更新或逐出。新大图要核对CPU解码、上传缓冲和GPU三份成本；World的512MiB预算不包含这些美术资源。
 

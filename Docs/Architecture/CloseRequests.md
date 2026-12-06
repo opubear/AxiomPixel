@@ -41,3 +41,5 @@ Escape不直接请求退出：背包展开时优先收起背包，否则打开�
 2026-11-11菜单实现阶段验证：Debug的Pixel、PixelCloseSmoke、PixelRuntimeSmoke构建通过；CPU的Input、Actions、InventoryUI、DisplayScale、ParallelFrame、ModuleBoundaries六项及`PixelTests --rendering-only`通过。macOS / Apple M5 / MoltenVK原生窗口中，完整PixelCloseSmoke及`PixelRuntimeSmoke --inventory-ui-only`通过；菜单分别在有/无ImGui环境下验证，并覆盖0.5、1、1.5、4倍UIScale的GPU像素合成与画面检查。关闭测试固定为平坦世界以避免随机地形阻挡旧施放目标，恢复时携带同一怪物目录。此阶段未跑全量CPU、其他GPU专项或AET。
 
 2026-11-11联合审查补充：新增真实Formula Editor编辑捕获用例，重编后的完整`PixelCloseSmoke`及`--menu-only`均通过。Astra ultra复核、构建脚本修复及独立CPU/GPU验证范围见[联合审查记录](../../.awtcontext/GlobalDoc/CodeReview-FontsLocalizationMenu-2026-11-11.md)；本机Vulkan validation layer不可用。
+
+ESC 菜单右上角语言按钮在中文与英文之间切换，背包随同更新。在弹出菜单期间，语言点击只更新当前会话界面，返回、退出和 ESC 的既有动作与命中范围继续沿用。按钮标签按实际塑形宽度居中，语言表回退、字体资源、裁剪与缩放规则见[原生背包 UI 合同](../../.awtcontext/GlobalDoc/NativeInventoryUI.md#双语文字与随包资源)。

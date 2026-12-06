@@ -32,6 +32,7 @@ GameMenuAction GameMenuUI::PointerPress(float x, float y, std::array<int, 2> fra
         return GameMenuAction::None;
     x = (x - bounds.X) * GameMenuLayout::Width / bounds.Width;
     y = (y - bounds.Y) * GameMenuLayout::Height / bounds.Height;
+    if (GameMenuLayout::LanguageButton().Contains(x, y)) return GameMenuAction::Language;
     if (GameMenuLayout::ReturnButton().Contains(x, y))
         return GameMenuAction::Return;
     if (GameMenuLayout::QuitButton().Contains(x, y))
@@ -41,22 +42,24 @@ GameMenuAction GameMenuUI::PointerPress(float x, float y, std::array<int, 2> fra
 
 const Canvas &GameMenuUI::Paint() {
     Image.Visible = Open;
-    if (Image.Revision && PaintedExitBlocked == ExitBlocked)
+    if (Image.Revision && PaintedExitBlocked == ExitBlocked && PaintedLocale == Text->Locale())
         return Image;
     using namespace palette;
-    CanvasPainter paint(Image.Pixels, GameMenuLayout::Width, GameMenuLayout::Height);
+    CanvasPainter paint(Image.Pixels, GameMenuLayout::Width, GameMenuLayout::Height, *Text);
     paint.Box(0, 0, GameMenuLayout::Width, GameMenuLayout::Height, Border, Panel);
     paint.Fill(0, 0, GameMenuLayout::Width, 3, Gold);
-    paint.Text(96, 22, "GAME MENU", TextColor, 2);
+    paint.Text(24, 16, paint.Label("pixel.menu.title", "Game menu"), TextColor, 2);
     const auto button = [&](Rect rect, std::string_view text, Color color) {
         paint.Box(int(rect.X), int(rect.Y), int(rect.Width), int(rect.Height), Border, Inset);
-        paint.Text(int(rect.X + (rect.Width - text.size() * 12) / 2), int(rect.Y + 14), text, color, 2);
+        paint.Text(int(rect.X + (rect.Width - paint.TextWidth(text, 2)) / 2), int(rect.Y + (rect.Height - 24) / 2), text, color, 2);
     };
-    button(GameMenuLayout::ReturnButton(), "RETURN TO GAME", TextColor);
-    button(GameMenuLayout::QuitButton(), "QUIT GAME", Gold);
+    button(GameMenuLayout::LanguageButton(), Text->IsChineseLocale() ? "EN" : "中文", TextColor);
+    button(GameMenuLayout::ReturnButton(), paint.Label("pixel.menu.return", "Return to game"), TextColor);
+    button(GameMenuLayout::QuitButton(), paint.Label("pixel.menu.quit", "Quit game"), Gold);
     if (ExitBlocked)
-        paint.Text(81, 166, "EXIT BLOCKED - TRY AGAIN", Gold);
-    paint.Text(111, 180, "ESC TO RETURN", Muted);
+        paint.Text(24, 157, paint.Label("pixel.menu.blocked", "Exit blocked - try again"), Gold);
+    paint.Text(24, 177, paint.Label("pixel.menu.esc", "Esc to return"), Muted);
+    PaintedLocale = Text->Locale();
     PaintedExitBlocked = ExitBlocked;
     ++Image.Revision;
     return Image;

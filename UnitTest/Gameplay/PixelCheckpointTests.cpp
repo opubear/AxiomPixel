@@ -3,6 +3,7 @@
 #include "../Support/CheckpointFiles.h"
 #include "../Support/PlayerProfileFixture.h"
 #include "Runtime/Gameplay/Persistence/GameplaySaveData.h"
+#include "Runtime/Gameplay/UI/GameMenuUI.h"
 #include "Runtime/Gameplay/UI/InventoryUI.h"
 #include "Runtime/Simulation/World/WorldStorageError.h"
 #include <chrono>
@@ -125,6 +126,41 @@ void LaunchOverridesAndSavedWorld() {
         catch (const std::invalid_argument &error) { rejected = std::string(error.what()).find(name) != std::string::npos; }
         Check(rejected, "invalid streaming option did not identify the setting");
     }
+}
+
+void LaunchLanguageSelection() {
+    EnvironmentVariable locale("PIXEL_UI_LOCALE", "en");
+    auto reference = std::make_shared<ui::NativeText>(PIXEL_TEST_CONTENT);
+    ui::GameMenuUI referenceMenu(reference);
+    referenceMenu.Toggle();
+    const auto englishMenu = referenceMenu.Paint().Pixels;
+    referenceMenu.ToggleLanguage();
+    const auto chineseMenu = referenceMenu.Paint().Pixels;
+    Check(englishMenu != chineseMenu, "reference English and Chinese menus are identical");
+
+    const auto check = [&](const char *value, std::string_view expected) {
+        EnvironmentVariable::Set("PIXEL_UI_LOCALE", value);
+        auto text = std::make_shared<ui::NativeText>(PIXEL_TEST_CONTENT);
+        EnvironmentVariable::Set("PIXEL_UI_LOCALE", "fr");
+        const bool chinese = expected == "zh" || expected.starts_with("zh-");
+        Check(text->Locale() == expected && text->IsChineseLocale() == chinese,
+              "startup language was not captured and canonicalized before the first paint");
+        ui::GameMenuUI menu(text);
+        menu.Toggle();
+        Check(menu.Paint().Pixels == (chinese ? chineseMenu : englishMenu) && text->Locale() == expected,
+              "first menu paint changed the canonical language or painted the wrong labels");
+        menu.ToggleLanguage();
+        Check(menu.Paint().Pixels == (chinese ? englishMenu : chineseMenu), "menu toggle disagreed with the initial language");
+    };
+    check("zh", "zh");
+    check("zh-CN", "zh-CN");
+    check("zh_CN.UTF-8", "zh-CN");
+    check("ZH_hant_tw.utf8@pinyin", "zh-Hant-TW");
+    check("en_US.UTF-8", "en-US");
+    check("fr_FR.UTF-8", "fr-FR");
+    check("zhx", "zhx");
+    for (const char *value : {static_cast<const char *>(nullptr), "", "C", "C.UTF-8",
+                              "zh_CN.", "zh--CN", "zh@bad modifier"}) check(value, "en");
 }
 
 void HistoricalGameplayCheckpoints() {
@@ -488,6 +524,7 @@ void MigratedWorldNeverFallsBackSilently() {
 int main() {
     try {
         LaunchOverridesAndSavedWorld();
+        LaunchLanguageSelection();
         HistoricalGameplayCheckpoints();
         InvalidHandheldBlocks();
         SessionStartingInventory();

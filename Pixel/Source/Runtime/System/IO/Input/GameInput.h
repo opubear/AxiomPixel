@@ -45,6 +45,7 @@ class GameInput {
     // Uses game-owned values while the simulation worker owns the live session.
     void UpdateCamera(float duration, const Body *player, bool paused);
     void ResetView();
+    void RefreshActionFeedback();
     static const char *ControlsDescription();
 
   private:
@@ -61,5 +62,12 @@ class GameInput {
     ElementBrush Brush = ElementBrush::Disabled;
     std::array<int, 2> Movement() const;
     void ResetGame();
+    void PlayerAction(api::Action action, const char *label);
+    void WorldRightClick(api::Cell target, int mods);
+    void SetGuideFeedback(std::string message = {}, std::string key = {}, std::string operation = {},
+                          std::string diagnostic = {});
+    void ShowActionFeedback(const api::ActionReceipt &receipt, std::string operation);
+    void CreateGarden();
+    std::optional<api::RequestKey> PendingFeedback;
 };
 } // namespace pixel

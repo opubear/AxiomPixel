@@ -1,7 +1,8 @@
 {
-    "DefaultProfile": "debug",
+    "DefaultProfile": "normal",
     "Profiles": {
         "debug": {
+            "ShowDevelopmentPanels": true,
             "StartingInventory": [
                 { "BagSlot": 1, "QuickSlot": 1, "Item": "wooden_stick", "Quantity": 1 },
                 { "BagSlot": 2, "QuickSlot": 2, "Item": "torch", "Quantity": 1000 }

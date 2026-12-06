@@ -1,4 +1,7 @@
 #include "Runtime/Gameplay/UI/InventoryUI.h"
+#include "Render/Text/Font.h"
+#include <fstream>
+#include <iterator>
 #include "Runtime/Gameplay/UI/GameMenuUI.h"
 #include <iostream>
 #include <limits>
@@ -121,10 +124,68 @@ void MenuLayoutAndCanvas() {
     Require(!menu.Paint().Visible, "closed menu remained visible");
 }
 
+void LocalizedCanvases() {
+    auto text = std::make_shared<ui::NativeText>();
+    ui::InventoryUI inventory({}, text);
+    ui::GameMenuUI menu(text);
+    if (text->IsChineseLocale()) text->ToggleLanguage();
+    const auto english = inventory.Paint().Pixels;
+    constexpr auto copyUnavailable = "pixel.guide.result.Copy.SessionUnavailable";
+    Require(text->Label(copyUnavailable, "Untranslated") == "World unavailable. Recover the session before retrying",
+            "English copy refusal missing");
+    menu.ToggleLanguage();
+    Require(text->Label(copyUnavailable, "Untranslated") == "当前世界不可用，恢复后再试", "Chinese copy refusal missing");
+    Require(text->Label("pixel.menu.return", "Return") == "返回游戏", "menu did not select Chinese");
+    Require(text->Label("pixel.missing", "Fallback") == "Fallback", "missing translation lost its source");
+    std::ifstream catalog("Content/Localization/zh.json", std::ios::binary);
+    Require(catalog.good(), "Chinese label catalog missing");
+    const std::string labels{std::istreambuf_iterator<char>(catalog), {}};
+    for (const auto &glyph : text->Font(1).Layout(labels + "中文").Glyphs)
+        Require(glyph.GlyphIndex != 0, "bundled font lacks a native label glyph");
+    const auto missing = text->Font(1).Layout("🦕");
+    Require(!missing.Glyphs.empty() && missing.Glyphs.front().GlyphIndex == 0, "missing glyph has no visible fallback");
+    Require(inventory.Paint().Pixels != english, "language switch kept the cached inventory canvas");
+    inventory.ToggleGuide(false);
+    inventory.SetGuideReceipt(0, "Garden needs a simulation window of at least 128 cells", "Create.LimitExceeded");
+    const auto windowRefusal = inventory.Paint().Pixels;
+    inventory.SetGuideReceipt(0, "育圃需要至少 128 格的模拟窗口");
+    Require(inventory.Paint().Pixels == windowRefusal, "native guide did not paint the translated window refusal");
+
+    const std::string diagnostic = "rename current.txt: target is a directory";
+    inventory.SetGuideReceipt(0, "Could not create the garden. Storage error", "Create.StorageFailure", {}, diagnostic);
+    const auto diskRefusal = inventory.Paint().Pixels;
+    inventory.SetGuideReceipt(0, "育圃创建失败，存储错误", {}, {}, diagnostic);
+    Require(inventory.Paint().Pixels == diskRefusal, "storage failure did not paint a Chinese summary");
+    inventory.SetGuideReceipt(0, "育圃创建失败，存储错误", {}, {}, "different file read failure");
+    Require(inventory.Paint().Pixels != diskRefusal, "storage diagnostic was not visible below the summary");
+    inventory.SetGuideReceipt(0);
+    inventory.ToggleGuide(false);
+    menu.ToggleLanguage();
+    Require(inventory.Paint().Pixels == english, "language round trip changed the English layout");
+}
+
+void NativeStorageDiagnosticBytes() {
+    ui::InventoryUI inventory;
+    inventory.ToggleGuide(false);
+    // Stray continuation, overlong slash, surrogate, and scalar above U+10FFFF.
+    std::string raw = "煤\x80\xC0\xAF\xED\xA0\x80\xF4\x90\x80\x80/path";
+    raw.append("\0\x01\x1B\x7F", 4);
+    raw += "\r\n\t木棍\rtruncated\xE2\x82";
+    inventory.SetGuideReceipt(0, "Storage error", "Create.StorageFailure", {}, raw);
+    const auto painted = inventory.Paint().Pixels;
+    Require(inventory.Read().GuideDiagnostic == raw, "painting changed the stored OS diagnostic");
+
+    const auto expected = "煤" + std::string(10, '?') + "/path????\n\t木棍\ntruncated??";
+    inventory.SetGuideReceipt(0, "Storage error", "Create.StorageFailure", {}, expected);
+    Require(inventory.Paint().Pixels == painted, "native diagnostic lost printable text or displayed unsafe bytes");
+}
+
 }
 int main() {
     try {
         InventoryAndBindings();
+        LocalizedCanvases();
+        NativeStorageDiagnosticBytes();
         ProfileQuickSlotOverrides();
         LayoutAndCanvas();
         MenuLayoutAndCanvas();

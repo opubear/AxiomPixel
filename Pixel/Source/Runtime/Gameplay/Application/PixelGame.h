@@ -81,7 +81,8 @@ class PixelGame final : public IGameInterface {
     pixel::ArtAssetStore ArtAssets;
     pixel::PixelDebugUI DebugUI;
     pixel::performance::GameProfiler Performance;
-    pixel::ui::InventoryUI UI{Session.GetPlayerProfile()};
-    pixel::ui::GameMenuUI Menu;
+    std::shared_ptr<pixel::ui::NativeText> Text;
+    pixel::ui::InventoryUI UI{Session.GetPlayerProfile(), Text};
+    pixel::ui::GameMenuUI Menu{Text};
     pixel::GameInput Input;
 };

@@ -1,32 +1,12 @@
 #include "CanvasPainter.h"
+#include "Render/Text/Font.h"
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 namespace pixel::ui {
-namespace {
-// Five columns, seven rows. UI labels intentionally use this small ASCII set;
-// this avoids a font service, asset dependency or hidden ImGui draw-list use.
-std::array<uint8_t, 7> Glyph(char c) {
-    static constexpr std::array<std::array<uint8_t, 7>, 36> glyphs{{{14, 17, 19, 21, 25, 17, 14}, {4, 12, 4, 4, 4, 4, 14}, {14, 17, 1, 2, 4, 8, 31}, {30, 1, 1, 14, 1, 1, 30}, {2, 6, 10, 18, 31, 2, 2}, {31, 16, 16, 30, 1, 1, 30}, {14, 16, 16, 30, 17, 17, 14}, {31, 1, 2, 4, 8, 8, 8}, {14, 17, 17, 14, 17, 17, 14}, {14, 17, 17, 15, 1, 1, 14}, {14, 17, 17, 31, 17, 17, 17}, {30, 17, 17, 30, 17, 17, 30}, {14, 17, 16, 16, 16, 17, 14}, {30, 17, 17, 17, 17, 17, 30}, {31, 16, 16, 30, 16, 16, 31}, {31, 16, 16, 30, 16, 16, 16}, {14, 17, 16, 23, 17, 17, 15}, {17, 17, 17, 31, 17, 17, 17}, {14, 4, 4, 4, 4, 4, 14}, {7, 2, 2, 2, 18, 18, 12}, {17, 18, 20, 24, 20, 18, 17}, {16, 16, 16, 16, 16, 16, 31}, {17, 27, 21, 21, 17, 17, 17}, {17, 25, 21, 19, 17, 17, 17}, {14, 17, 17, 17, 17, 17, 14}, {30, 17, 17, 30, 16, 16, 16}, {14, 17, 17, 17, 21, 18, 13}, {30, 17, 17, 30, 20, 18, 17}, {15, 16, 16, 14, 1, 1, 30}, {31, 4, 4, 4, 4, 4, 4}, {17, 17, 17, 17, 17, 17, 14}, {17, 17, 17, 17, 17, 10, 4}, {17, 17, 17, 21, 21, 21, 10}, {17, 17, 10, 4, 10, 17, 17}, {17, 17, 10, 4, 4, 4, 4}, {31, 1, 2, 4, 8, 16, 31}}};
-    if (c >= '0' && c <= '9')
-        return glyphs[c - '0'];
-    if (c >= 'a' && c <= 'z')
-        c = char(c - 'a' + 'A');
-    if (c >= 'A' && c <= 'Z')
-        return glyphs[10 + c - 'A'];
-    if (c == '/')
-        return {1, 1, 2, 4, 8, 16, 16};
-    if (c == '-')
-        return {0, 0, 0, 31, 0, 0, 0};
-    if (c == ':')
-        return {0, 4, 4, 0, 4, 4, 0};
-    return {};
-}
-
-} // namespace
-
-CanvasPainter::CanvasPainter(std::vector<std::byte> &pixels, int width, int height)
-    : Pixels(pixels), Width(width), Height(height) {
+CanvasPainter::CanvasPainter(std::vector<std::byte> &pixels, int width, int height, NativeText &text)
+    : Pixels(pixels), Width(width), Height(height), Assets(text) {
     if (width <= 0 || height <= 0)
         throw std::invalid_argument("canvas dimensions must be positive");
     Pixels.assign(size_t(width) * height * 4, std::byte{});
@@ -46,15 +26,35 @@ void CanvasPainter::Box(int x, int y, int width, int height, Color edge, Color b
     Fill(x + 2, y + 2, width - 4, height - 4, body);
 }
 
-void CanvasPainter::Text(int x, int y, std::string_view value, Color color, int scale) {
-    for (char c : value) {
-        const auto glyph = Glyph(c);
-        for (int row = 0; row < 7; ++row)
-            for (int column = 0; column < 5; ++column)
-                if (glyph[row] & (1 << (4 - column)))
-                    Fill(x + column * scale, y + row * scale, scale, scale, color);
-        x += 6 * scale;
-    }
+int CanvasPainter::TextWidth(std::string_view value, int scale) {
+    return int(std::ceil(Assets.Font(scale).Layout(value).Width));
 }
 
+void CanvasPainter::Text(int x, int y, std::string_view value, Color color, int scale) {
+    auto &font = Assets.Font(scale);
+    const auto layout = font.Layout(value);
+    const int edge = int(font.GetAtlasEdge());
+    const auto atlas = font.GetAtlasPixels();
+    for (const auto &glyph : layout.Glyphs) {
+        const int left = x + int(std::round(glyph.Bounds[0]));
+        const int top = y + int(std::round(glyph.Bounds[1]));
+        const int u = int(std::lround(glyph.UV[0] * edge)), v = int(std::lround(glyph.UV[1] * edge));
+        const int w = int(std::lround((glyph.UV[2] - glyph.UV[0]) * edge));
+        const int h = int(std::lround((glyph.UV[3] - glyph.UV[1]) * edge));
+        for (int row = std::max(0, -top); row < std::min(h, Height - top); ++row) {
+            for (int col = std::max(0, -left); col < std::min(w, Width - left); ++col) {
+                const int coverage = std::to_integer<int>(atlas[((v + row) * edge + u + col) * 4 + 3]);
+                if (!coverage) continue;
+                const int alpha = (coverage * color[3] + 127) / 255;
+                auto *dst = Pixels.data() + ((top + row) * Width + left + col) * 4;
+                const int oldAlpha = std::to_integer<int>(dst[3]);
+                const int out = alpha * 255 + oldAlpha * (255 - alpha);
+                if (!out) continue;
+                for (int i = 0; i < 3; ++i)
+                    dst[i] = std::byte((color[i] * alpha * 255 + std::to_integer<int>(dst[i]) * oldAlpha * (255 - alpha) + out / 2) / out);
+                dst[3] = std::byte((out + 127) / 255);
+            }
+        }
+    }
+}
 } // namespace pixel::ui

@@ -33,6 +33,7 @@ PlayerProfile PlayerProfile::Parse(std::string_view document, std::string_view s
         throw std::invalid_argument("invalid StartingInventory for player profile: " + name);
 
     PlayerProfile profile;
+    profile.DevelopmentPanels = profiles.at(name).value("ShowDevelopmentPanels", false);
     std::bitset<BagSlotCount> bagSlots;
     std::bitset<QuickSlotCount> quickSlots;
     size_t tools = 0;

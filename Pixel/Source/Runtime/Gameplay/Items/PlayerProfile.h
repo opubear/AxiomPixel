@@ -19,9 +19,11 @@ class PlayerProfile {
 
     static PlayerProfile Parse(std::string_view document, std::string_view selected = {});
     static const PlayerProfile &BundledNormal();
+    bool ShowsDevelopmentPanels() const { return DevelopmentPanels; }
     std::span<const StartingItem> StartingInventory() const { return Entries; }
 
   private:
+    bool DevelopmentPanels = false;
     std::vector<StartingItem> Entries;
 };
 } // namespace pixel::items

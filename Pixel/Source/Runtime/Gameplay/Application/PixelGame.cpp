@@ -29,7 +29,9 @@ PixelGame::PixelGame(bool persistent, std::unique_ptr<pixel::llm::LLM> model)
 PixelGame::PixelGame(pixel::SessionMode mode, std::unique_ptr<pixel::llm::LLM> model)
     : Session(CreateSession(mode)),
       Model(model ? std::move(model) : std::make_unique<pixel::llm::PseudoLLM>()),
-      ArtAssets(AssetLoader::LoadContentFile), Input(Session, Camera, Presentation, UI, Menu, {
+      ArtAssets(AssetLoader::LoadContentFile),
+      DebugUI(mode != pixel::SessionMode::Temporary || Session.GetPlayerProfile().ShowsDevelopmentPanels()),
+      Text(std::make_shared<pixel::ui::NativeText>(AxiomPath::GetProjectRoot() / "Content")), Input(Session, Camera, Presentation, UI, Menu, {
           [] { GAxiom->RequestClose(); },
           [this] { DebugUI.Toggle(); }, [this] { DebugUI.ToggleFormulaEditor(); }, [] {
               std::array<int, 2> size{};
@@ -37,6 +39,7 @@ PixelGame::PixelGame(pixel::SessionMode mode, std::unique_ptr<pixel::llm::LLM> m
               return size; }}) {}
 
 void PixelGame::ConfigureEngine(GameEngine &engine) {
+    (void)Text->Locale();
     engine.SetRender(CreatePixelRenderSetup(*this));
     engine.GetInput()->RegisterFrameCallback([this](const FrameInput::Event &event) {
         switch (event.Type) {
@@ -119,6 +122,7 @@ void PixelGame::FrameBegin() {
     ProfileSimulation = Diagnostics && Diagnostics->IsCollecting();
     ObservationViews.AdvanceServiceFrame();
     Session.BeginFrame();
+    Input.RefreshActionFeedback();
     WorldWill.Service();
     std::array<int, 2> size{};
     GAxiom->Engine->GetPlatform()->GetFramebufferSize(size[0], size[1]);

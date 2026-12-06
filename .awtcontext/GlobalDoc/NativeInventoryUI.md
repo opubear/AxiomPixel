@@ -18,7 +18,7 @@
 
 ## 模块与绘制
 
-`Gameplay/UI/InventoryUI` 管理状态、稳定槽位映射与布局命中。`InventoryPainter`复用`CanvasPainter`矩形与5×7位图字形，结合资源图标产生自持有RGBA像素画布。画布固定396×520逻辑像素，关闭时背包区域透明。视口缩放与命中使用同一布局合同。
+`Gameplay/UI/InventoryUI` 管理状态、稳定槽位映射与布局命中。`InventoryPainter`复用`CanvasPainter`矩形与引擎塑形后的字形，结合资源图标产生自持有RGBA像素画布。画布固定396×520逻辑像素，关闭时背包区域透明。视口缩放与命中使用同一布局合同。
 
 Application持有UI并将其注入System/IO/Input。Input先处理UI命中，再调用原有游戏动作。UI不依赖Input或Render；Simulation和Items无需知道界面存在。
 
@@ -37,3 +37,37 @@ cmake --build build --target Pixel Axiom PixelRuntimeSmoke -j4
 ```
 
 CPU检查真实数量投影、绑定/耗尽/重新取得、世界替换、空发布、42格和7快捷格、缩放命中、Tab重复事件、Escape、点击不穿透，以及后处理之后的绘制顺序、三帧槽缓存、录制失败重试和resize。GPU专项使用生产组合根，并将实际UI shader叠加到可读场景后处理目标，逐像素校验颜色、透明区和调色隔离。具体运行结果见AWT任务记录。
+
+## 双语文字与随包资源
+
+原生背包、日历、育圃引导与 ESC 菜单通过游戏的 NativeText 共享语言和字号缓存。启动时读取 `PIXEL_UI_LOCALE`，支持英文和中文的语言、文字及地区标签，也接受 POSIX 格式。比如 `zh-CN`、`zh_CN.UTF-8` 和 `zh_Hant_TW.UTF-8@pinyin` 都选择中文，查表时保留文字与地区、忽略编码与修饰符。未设置、空串或格式无效时选择英文。格式合法的标签会保留，按该地区、父语言、英文的顺序查表。菜单右上角的“中文”／“EN”按钮在当前会话切换语言，两个画布在下次发布时重新绘制。命中使用同一逻辑画布与缩放参数。资源位于 Pixel 项目的 `Content/Localization/{en,zh}.json` 和 `Content/Fonts/PixelUI.otf`。UI 使用引擎 FreeType/HarfBuzz 塑形，在 CPU 画布中按字形 coverage 混合，位于色调映射之后的原生通道按帧槽上传。整倍与小数 UIScale 共用布局。文字超出画布时在边缘裁剪，按钮按实际字形 advance 居中。
+
+转换表沿所选地区的父语言、英文、调用方提供的原文、键逐级回退。中文子集涵盖转换表实际使用的字符、可打印 ASCII、语言按钮及替代字符。未包含的字符显示字体的缺字框。字体、表或格式损坏会使资源加载失败。美术包和翻译表随发布内容一起分发。
+
+育圃创建失败时，指南先显示本地化摘要，再按行显示文件系统诊断。绘制层保留有效 UTF-8 和制表符，将 CR、LF、CRLF 作为换行符。每个不能组成合法 UTF-8 字符的字节及其余 C0／DEL 控制字符显示为 `?`。回执保留原始字节，便于追查具体路径。
+
+### 字体来源与补字
+
+`PixelUI.otf` 由 Noto Sans CJK SC Regular 2.004 制作，© 2014–2021 Adobe，SIL OFL 1.1。发布包须同时保留 `Content/Fonts/OFL.txt`，文件内带版权声明和完整许可证。[上游固定版本](https://github.com/notofonts/noto-cjk/tree/Sans2.004) · [原始 OTF](https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf)
+
+添加中文标签时更新转换表，使用上游字体和 HarfBuzz 的 hb-subset 在工程根执行下列命令。将原始字体存为 `/tmp/NotoSansCJKsc-Regular.otf`。
+
+```python
+import json
+import pathlib
+import subprocess
+
+tables = pathlib.Path("Pixel/Content/Localization").glob("*.json")
+characters = set(range(32, 127)) | set(map(ord, "中文�"))
+for table in tables:
+    strings = json.loads(table.read_text(encoding="utf-8"))["strings"]
+    for label in strings.values():
+        characters.update(map(ord, label))
+subprocess.run([
+    "hb-subset", "/tmp/NotoSansCJKsc-Regular.otf", "--notdef-outline",
+    "--unicodes=" + ",".join(f"{c:X}" for c in sorted(characters)),
+    "--output-file=Pixel/Content/Fonts/PixelUI.otf",
+], check=True)
+```
+
+2026-12-06 在 Apple M5 / MoltenVK 上分别以 en、zh 启动 `PixelRuntimeSmoke --inventory-ui-only`，覆盖 0.5、1、1.5、4 倍 UI、菜单内切换语言、实际上传后的逐像素合成和着色顺序。CPU 覆盖语言切换后缓存失效、源文回退、中文表全部可见字形与缺字框。以下从 GPU 读回裁出对应区域：[英文背包](../../Docs/Architecture/ArchitectureReviewEvidence/inventory-en.png) · [中文背包](../../Docs/Architecture/ArchitectureReviewEvidence/inventory-zh.png) · [英文菜单](../../Docs/Architecture/ArchitectureReviewEvidence/menu-en.png) · [中文菜单](../../Docs/Architecture/ArchitectureReviewEvidence/menu-zh.png)

@@ -1,6 +1,10 @@
 # 家园、设备与会话进度
 
-> 状态：最小家园贯穿场景已实现；正式建造/生产体系仍待设计。核对日期：2026-11-13。默认游戏不保存进度，持久会话能力与默认体验必须分开管理。
+> 状态：最小家园贯穿场景已实现；正式建造/生产体系仍待设计。核对日期：2026-12-06。默认游戏不保存进度，持久会话能力与默认体验必须分开管理。
+
+## 原生试玩入口
+
+G 打开育圃指南，回车确认更换世界。指南说明当前会话的退出语义。沿途拾取木棍、观察与复制晶体构式、右键开采矿带，靠近家园花床后按 E 建造推力设备。查看背包、收起指南后，同一个建造键仍然可用。Ctrl+右键设备投入 8 煤，右键启停。指南显示完整提交中的剩余煤数和花床进度。育圃的精确位置、成本、条件与兼容入口见[育圃合同](ForceGarden.md)。
 
 ## 玩家体验目标
 
@@ -22,9 +26,9 @@
 
 设备的力是加速度，不是风速；不需要启用数值风后端。设备不编码为地形，也不提供角色碰撞。材料进入设备范围会阻止工作，既有材料移动不会因停机而回滚。
 
-## 当前试玩路径
+## 开发面板与兼容操作
 
-1. F2 展开 `Force garden`，点击 `Create force garden`。这会替换当前世界；至少需要128格模拟窗口。
+1. F2 展开 `Force garden`，点击 `Replace world with force garden`。这会替换当前世界；至少需要128格模拟窗口。
 2. 查看青色晶体和野生花床，F1查看合成力方向。先通过F2掉落木棍、走近拾取并选中快捷格，再用 `Apply crystal program` 装载到这根木棍；空手不能应用或施放。走到家园花床8格以内，用左键朝花床方向施放。
 3. 用面板从真实地层开采建造材料和煤。B切换设备布置，左键放置；设备内右键启停、Shift+右键回收。F2可补煤与查看拒绝原因。
 4. 观察花床成熟及设备燃料，离开再返回检验周期续接。多个同向场叠加过强也会停止成长。
@@ -60,7 +64,7 @@
 ## 实现定位
 
 - [设备动作与运行](../../Pixel/Source/Runtime/Gameplay/Construction/DeviceRuntime.cpp)
-- [育圃开发场景](../../Pixel/Source/Dev/Debug/Garden/ForceGarden.cpp)
+- [育圃布置、采样与固定步生长规则](../../Pixel/Source/Runtime/Gameplay/Garden/ForceGarden.cpp)
 - [家园调试面板](../../Pixel/Source/Dev/Debug/UI/ForceGardenUI.cpp)
 - [会话模式及默认装配](../../Pixel/Source/Runtime/Gameplay/Application/PixelGame.h)
 - [默认关闭策略](../../Pixel/Source/Runtime/Gameplay/Application/PixelApplication.cpp)

@@ -19,3 +19,6 @@ Logs/
 !/Pixel/Content/**/*.toml
 !/Pixel/Content/**/*.ini
 !/Pixel/Content/**/*.cfg
+
+!/Pixel/Content/Fonts/PixelUI.otf
+!/Pixel/Content/Fonts/OFL.txt

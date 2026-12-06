@@ -25,9 +25,9 @@
 
 Pixel 在启动时读取 `Config/GameConfig.json` 的 `StaticNames` 作为跨线程名字清单。渲染、游戏、模拟线程各自登记动态名字，底层复用 Core 的 deque 分块数组。[名字与线程域合同](https://github.com/opubear/Axiom/blob/PixelMain/Source/Core/Hash/README.md)
 
-引擎已提供 [FreeType/HarfBuzz 字体与文字塑形](https://github.com/opubear/Axiom/blob/PixelMain/Source/Render/Text/README.md)：依赖直接挂在 `Axiom/ThirdParty`，CPU 布局可独立使用，原生文字由 Runtime 的 RHI renderer 绘制。当前 Pixel 菜单／背包继续使用已有像素画布文字，尚未迁移到该字体模块。
+引擎已提供 [FreeType/HarfBuzz 字体与文字塑形](https://github.com/opubear/Axiom/blob/PixelMain/Source/Render/Text/README.md)：依赖直接挂在 `Axiom/ThirdParty`，CPU 布局可独立使用，原生文字由 Runtime 的 RHI renderer 绘制。Pixel 菜单和背包用该模块布局 UTF-8 文本，将字形绘入原生 UI 画布。游戏随附中英文字体子集。
 
-[引擎本地化](https://github.com/opubear/Axiom/blob/PixelMain/Source/Localization/README.md) 提供 `LocalizedString` 和语言目录，`Axiom/Content/Localization` 保存英文／中文及地区示例表。业务文本可按稳定键解析并随语言切换；Pixel 自身转换表和语言选择界面尚未接入。
+[引擎本地化](https://github.com/opubear/Axiom/blob/PixelMain/Source/Localization/README.md) 提供 `LocalizedString` 和语言目录，`Axiom/Content/Localization` 保存英文／中文及地区示例表。Pixel 的背包、菜单与育圃指南从 `Pixel/Content/Localization` 读取文字。按 Esc 在菜单中切换中英文，启动时也可用 `PIXEL_UI_LOCALE` 选择语言。
 
 `Pixel/Source` 按运行时与开发支持分成两个根目录；以下五个领域是源码归属入口。
 
@@ -166,7 +166,9 @@ M2.2 已加入[可协商的关闭请求](Docs/Architecture/CloseRequests.md)：�
 | F4 | 显示或隐藏Formula Editor，预设／源码应用到当前手持木棍 |
 | R | 创建新世界，重置视角；默认临时会话丢弃当前进度，保留显示/控制模式 |
 
-默认使用调试角色。新世界的背包第 1 格是一根可施放构式的木棍，第 2 格是 1000 支火把，快捷键分别为 `1` 和 `2`。选中火把后，左键点地面放置，右键取回。F2 的 `Day / night and seasons` 可切到夜间观察遮挡。 [火把与局部光照](.awtcontext/GlobalDoc/LocalLighting.md)
+默认使用普通角色。按 G 查看育圃指南，回车确认新建育圃。向左拾取木棍，在晶体旁右键观察、Shift+右键复制，再左键施放。右键开采矿带，靠近家园花床后按 E 建造，Ctrl+右键发生器补 8 煤、右键启停。指南显示燃料及开花进度。 [育圃玩法](.awtcontext/GlobalDoc/ForceGarden.md)
+
+用 `PIXEL_PLAYER_PROFILE=debug ./run-debug.sh` 选择调试角色，背包第 1 格是一根木棍，第 2 格是 1000 支火把，快捷键分别为 `1` 和 `2`。选中火把后，左键点地面放置，右键取回。F2 的 `Day / night and seasons` 可切到夜间观察遮挡。 [火把与局部光照](.awtcontext/GlobalDoc/LocalLighting.md)
 
 用 `PIXEL_PLAYER_PROFILE=normal ./run-debug.sh` 启动普通角色，开局有 8 支火把，按 `7` 选中。可修改 `PlayerProfiles.json` 的 `DefaultProfile`、数量和格号，重启后生效。按 `R` 新建世界会沿用本次启动的角色配置。 [角色配置文件](Pixel/Content/PlayerProfiles.json) [初始背包规则](.awtcontext/GlobalDoc/Items.md#角色初始背包)
 
@@ -355,7 +357,7 @@ Linux自动鼠标检查需要X11/XWayland的DISPLAY；GLFW Wayland不能设置�
 
 F2控制Pixel Debug，F4独立控制 `Formula Editor`。持有木棍时可编辑和应用其程序；未持有木棍时禁用应用。可直接修改 `Process text` 或载入三脉冲草稿，依次点击 `Compile process`、`Apply process`。编辑源码会撤销编译结果，错误显示行列；Apply仅影响后续实例，运行中的实例保留原版本。`Load applied process`恢复当前木棍源码，`Clear running`清理运行实例及归属效果。
 
-F2菜单点击 **Formula presets**，或直接按F4，在顶部选择五套函数演示：`Mining volley`（三连开采弹）、`Delayed excavation`（命中后两阶段延时扩挖）、`Alternating force`（交替推力场）、`Beacon pulses`（定点信标脉冲）、`Wake launcher`（事件唤醒发射器）。`Load preset source`将源码放入编辑区，`Equip preset`将程序装载到当前手持木棍，不自动运行；在世界内左键才施放。编辑器的`Compile process`、`Apply process`同样只编译/装载，已运行实例保留旧程序。`Stop player formulas`取消主角当前运行的构式及归属效果，保留装载并允许再次左键施放；`Clear running`清理全部构式。唤醒预设左键启动等待后按`Wake player formulas`触发；力场用F1观察。开采实际改变地形；暂停或世界未就绪时装载按钮禁用。需要额外的默认构式木棍时，可在 F2 掉落并拾取。显式持久会话用PixelGameplay 6保存每根木棍，旧人物程序迁移成木棍。物品接口、掉落拾取和存档合同见[手持物品](.awtcontext/GlobalDoc/HandheldItems.md)。演示配置与实现入口见[构式合同的预设说明](Docs/Architecture/FormulaComposition.md#debug函数预设)。
+F2菜单点击 **Formula presets**，或直接按F4，在顶部选择五套函数演示：`Mining volley`（三连开采弹）、`Delayed excavation`（命中后两阶段延时扩挖）、`Alternating force`（交替推力场）、`Beacon pulses`（定点信标脉冲）、`Wake launcher`（事件唤醒发射器）。`Load preset source`将源码放入编辑区，`Equip preset`将程序装载到当前手持木棍，不自动运行；在世界内左键才施放。编辑器的`Compile process`、`Apply process`同样只编译/装载，已运行实例保留旧程序。`Stop player formulas`取消主角当前运行的构式及归属效果，保留装载并允许再次左键施放；`Clear running`清理全部构式。唤醒预设左键启动等待后按`Wake player formulas`触发；力场用F1观察。开采实际改变地形；暂停或世界未就绪时装载按钮禁用。需要额外的默认构式木棍时，可在 F2 掉落并拾取。显式持久会话用 PixelGameplay 7 的 HandheldItems 块保存每根木棍，旧人物程序迁移成木棍。物品接口、掉落拾取和存档合同见[手持物品](.awtcontext/GlobalDoc/HandheldItems.md)。演示配置与实现入口见[构式合同的预设说明](Docs/Architecture/FormulaComposition.md#debug函数预设)。
 
 `Process: three carriers`可从玩家附近启动NaturalSource和FixedFixture调试承载者，使用同一程序和宿主规则；额度分别为6、4，玩家为64。真实Device另有物品和燃料规则。`Start actor attachment` 将同一构式附着玩家，后续请求跟随移动，来源与附着身份独立。Actor销毁或离开授权范围取消，离开活动区冻结。实例观察显示绑定、位置与方向，最近回执显示源码位置和拒绝码。这些承载者共享 `ProcessHost`，World不依赖构式或渲染。
 

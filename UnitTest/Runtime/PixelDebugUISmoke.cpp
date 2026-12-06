@@ -633,6 +633,60 @@ void RunPixelGamePauseUISmoke() {
     std::cout << "Game pause GPU/UI passed: default walking, global freeze, debug camera, real pause checkbox and resumed jump\n";
 }
 
+void CheckGardenReplacementMode(pixel::SessionMode mode) {
+    auto game = std::make_unique<PixelGame>(mode);
+    auto &session = game->GetSession();
+    PixelSmokeApplication app(std::move(game), {true});
+    app.Initialize();
+    app.Begin();
+    Draw(app, 3);
+    if (auto *editor = ImGui::FindWindowByName("Formula Editor")) editor->Collapsed = true;
+    if (!ImGui::FindWindowByName("Pixel Debug")) {
+        SendKey(app, GLFW_KEY_F2, true);
+        SendKey(app, GLFW_KEY_F2, false);
+    }
+    auto *window = ImGui::FindWindowByName("Pixel Debug");
+    Require(window && window->Active, "F2 failed to open the debug panel");
+    for (const char *group : {"World generation", "Environment", "Wind appearance", "Game actions", "Devices"})
+        window->StateStorage.SetInt(window->GetID(group), 0);
+    window->StateStorage.SetInt(window->GetID("Force garden"), 1);
+    const bool persistent = session.IsPersistent();
+    const auto before = CaptureUiText(app);
+    const auto *label = persistent ? "Save and create force garden" : "Replace world with force garden";
+    RequireUiText(before.find(label) != std::string::npos &&
+        before.find(persistent ? "saves the current world" : "Its progress will be lost") != std::string::npos,
+        "incorrect world replacement description", before);
+
+    const auto activateCreateButton = [&] {
+        ImGui::FocusWindow(window);
+        ImGui::ActivateItemByID(window->GetID(label));
+        Draw(app, 2);
+    };
+    const auto world = session.GetSaveDirectory();
+    const auto scratch = session.GetWorld().GetStreamer()->Settings().Directory;
+    const auto pointer = world / "checkpoint.current";
+    const auto original = persistent ? pixel::io::DigestFile(pointer) : pixel::io::FileDigest{};
+    if (persistent) {
+        const auto obstruction = world / "checkpoint.current.tmp";
+        std::filesystem::create_directory(obstruction);
+        activateCreateButton();
+        const auto failed = CaptureUiText(app);
+        RequireUiText(session.LastPersistenceResult().Status == pixel::api::ControlStatus::Failed
+            && failed.find("Could not create the force garden") != std::string::npos
+            && pixel::io::DigestFile(pointer) == original, "failed replacement changed the old world or hid the error", failed);
+        std::filesystem::remove(obstruction);
+    }
+    activateCreateButton();
+    Require(session.LastPersistenceResult().Status == pixel::api::ControlStatus::Replaced, "garden retry failed");
+    if (persistent)
+        Require(session.GetSaveDirectory() != world && pixel::io::DigestFile(pointer) != original,
+                "persistent garden creation skipped saving the previous world");
+    else
+        Require(session.GetSaveDirectory().empty() && !std::filesystem::exists(scratch),
+                "temporary garden creation kept discarded world data");
+    app.Shutdown();
+}
+
 void RunPixelGardenUISmoke() {
     auto game = std::make_unique<PixelGame>(false);
     auto *pixel = game.get();

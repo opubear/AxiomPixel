@@ -14,6 +14,7 @@ namespace will { class WorldWill; }
 // Owns panel visibility and style; simulation and presentation remain authoritative.
 class PixelDebugUI {
   public:
+    explicit PixelDebugUI(bool visible = true) : Visible(visible) { FormulaEditor.Visible = visible; }
     void Toggle() { Visible = !Visible; }
     void ToggleFormulaEditor() { FormulaEditor.Visible = !FormulaEditor.Visible; }
     void ApplyUIScale(float scale);

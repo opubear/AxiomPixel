@@ -19,9 +19,9 @@ M5.1 为世界意志建立可解释的背景输入；区域控制见[Authority](
 
 观察消耗调用者序号，在一个完整提交中产生事实与知识。相同请求返回原回执；同一玩家重复观测同一位置可以得到新读数和短期事实，但不重复创建发现或重要历史。发现达到128项后，新的位置返回LimitExceeded，既有位置仍可观测。预算等待期间返回WaitingForBudget，不读取准备中的环境。
 
-观察仅设置Observed；Analyzed、CanCopy、CanEdit均为false，也不授予设备或区域控制。解析/解锁机制留待后续玩法。普通Observe/CaptureObservation、LLMView查询和调试绘制不会自动学习。育圃现有“Apply crystal program”和源码面板仍是原生Debug示例权限，不由发现记录授权。
+观察仅设置Observed；Analyzed、CanCopy、CanEdit均为false，也不授予设备或区域控制。解析/解锁机制留待后续玩法。普通Observe/CaptureObservation、LLMView查询和调试绘制不会自动学习。育圃单独授权复制活动晶体的固定推力构式，要求同一角色已观察该晶体、靠近来源并手持对应版本木棍；发现记录本身仍无通用复制、编辑或控制权限。F2 的 Apply crystal program 和源代码展示保留显式开发权限。
 
-本轮提供CPU动作及查询合同，尚未增加玩家知识面板或观测快捷键。可执行场景在Pixel.Knowledge测试中：创建力场育圃→Input观测左侧晶体→得到实际水平3600样本→开采4石2铜→放置设备→查询带原因的历史。
+育圃的原生右键晶体走 ObserveForce，提供玩家观测入口；通用知识面板仍待实现。可执行场景在Pixel.Knowledge测试中：创建力场育圃→Input观测左侧晶体→得到实际水平3600样本→开采4石2铜→放置设备→查询带原因的历史。
 
 ```cpp
 session.Control(NativeCaller::Driver, api::CreateForceGarden{});

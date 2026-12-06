@@ -14,7 +14,7 @@ M4.2 建立 `PixelItems`，当前为保存不可变构式产物依赖独立Syste
 
 ## 角色初始背包
 
-游戏启动时从 `PlayerProfiles.json` 读取 `DefaultProfile` 指向的配置。用 `PIXEL_PLAYER_PROFILE=normal ./run-debug.sh` 可单次覆盖，或修改文件的默认配置名后重启。当前默认 `debug` 在背包第 1 格放一根木棍、第 2 格放 1000 支火把，两者分别绑定快捷键 1 和 2。`normal` 在背包第 15 格放 8 支火把，绑定快捷键 7。 [角色配置文件](../../Pixel/Content/PlayerProfiles.json)
+游戏启动时从 `PlayerProfiles.json` 读取 `DefaultProfile` 指向的配置。用 `PIXEL_PLAYER_PROFILE=normal ./run-debug.sh` 可单次覆盖，或修改文件的默认配置名后重启。可选调试预设 `debug` 在背包第 1 格放一根木棍、第 2 格放 1000 支火把，两者分别绑定快捷键 1 和 2。调试配置通过 `ShowDevelopmentPanels` 在启动时展示 F2/F4 面板。默认预设 `normal` 关闭两个面板，在背包第 15 格放 8 支火把，绑定快捷键 7。 [角色配置文件](../../Pixel/Content/PlayerProfiles.json)
 
 每个角色的 `StartingInventory` 是物品列表，空列表表示空包。每项用 `Item` 引用已注册的物品名称，用 `Quantity` 设置正整数数量。`BagSlot` 从 1 到 42，可选的 `QuickSlot` 从 1 到 7，各自的格号在同一配置中唯一。每种堆叠物品占一格，每根木棍单列一项，数量为 1。木棍按背包格号顺序取得独立实例，各自携带默认构式。加载时校验物品名称、格号、数量、背包总容量和工具数量上限。
 

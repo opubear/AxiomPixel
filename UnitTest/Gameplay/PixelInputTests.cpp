@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <cstdlib>
 #include <stdexcept>
 
 namespace {
@@ -26,8 +27,8 @@ struct Fixture {
     pixel::GameInput Input{Session, Camera, Presentation, UI, Menu, {
         [this] { ++QuitRequests; },
         [this] { ++PanelToggles; }, [this] { ++EditorToggles; }, [this] { return Framebuffer; }}};
-    explicit Fixture(pixel::items::PlayerProfile profile = {})
-        : Session(pixel::SessionMode::Finite, {}, {}, std::move(profile)), UI(Session.GetPlayerProfile()) {
+    explicit Fixture(pixel::items::PlayerProfile profile = {}, pixel::SessionMode mode = pixel::SessionMode::Finite)
+        : Session(mode, {}, {}, std::move(profile)), UI(Session.GetPlayerProfile()) {
         pixel::testing::SessionAccess::World(Session).DisableWind();
         Input.ResetView();
     }
@@ -374,6 +375,231 @@ void DeviceInput() {
                 && f.Session.GetFormulaRuntime().Projectiles().size() == 1,
             "leaving build mode did not restore formula activation");
 }
+void GardenReceiptOrdering() {
+    using namespace pixel;
+    Fixture f;
+    f.Session.EnableSimulationThread();
+    f.PublishUI();
+    f.KeyEvent(Key::KEY_G);
+    const auto mine = [&] {
+        const MousePointerState pointer{{400, 300}, f.Framebuffer, f.Framebuffer};
+        f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_RIGHT, ButtonAction::ACTION_PRESS, 0, pointer);
+        Require(f.UI.Read().GuideReceiptKey == "Queued", "guide action did not queue");
+    };
+    mine();
+    testing::SessionAccess::RestoreClock(f.Session, 0, 1.0 / 60, true);
+    f.KeyEvent(Key::KEY_ENTER);
+    testing::SessionAccess::RestoreClock(f.Session, 0, 0, false);
+    f.Session.Tick(1.f / 60, {});
+    f.Input.RefreshActionFeedback();
+    Require(f.UI.Read().GuideReceiptKey == "Create.WaitingForBudget",
+            "an older action replaced the new garden creation refusal");
+
+    mine();
+    f.KeyEvent(Key::KEY_ENTER);
+    f.PublishUI();
+    f.Input.RefreshActionFeedback();
+    Require(f.UI.Read().GardenSurface && f.UI.Read().GuideReceipt.empty(),
+            "creating a garden displayed an expired action from the former world");
+
+    mine();
+    f.KeyEvent(Key::KEY_E);
+    f.Session.Tick(1.f / 60, {});
+    f.Input.RefreshActionFeedback();
+    Require(f.UI.Read().GuideReceiptKey == "ComeCloser", "older mine result replaced the distance hint");
+
+    mine();
+    Require(f.Session.Control(NativeCaller::Driver, api::ResetWorld{}).Succeeded(), "external reset failed");
+    f.PublishUI();
+    f.Input.RefreshActionFeedback();
+    Require(f.UI.Read().GuideReceipt.empty(), "external replacement displayed a stale receipt");
+}
+
+void GardenStorageDiagnostic() {
+    using namespace pixel;
+    io::TemporaryDirectory root("pixel-guide-save-");
+    const auto *env = std::getenv("PIXEL_SAVE_ROOT");
+    const auto previous = env ? std::optional<std::string>{env} : std::nullopt;
+    const auto setRoot = [](const char *value) {
+#if defined(_WIN32)
+        _putenv_s("PIXEL_SAVE_ROOT", value ? value : "");
+#else
+        if (value) setenv("PIXEL_SAVE_ROOT", value, 1); else unsetenv("PIXEL_SAVE_ROOT");
+#endif
+    };
+    setRoot(root.Path().string().c_str());
+    Fixture f({}, SessionMode::Persistent);
+    setRoot(previous ? previous->c_str() : nullptr);
+    f.PublishUI();
+    f.KeyEvent(Key::KEY_G);
+    // Replacing the current-world pointer fails only after the new scene has
+    // been prepared. Recovery restores the prior world under a new epoch.
+    const auto pointer = root.Path() / "current.txt";
+    std::filesystem::remove(pointer);
+    std::filesystem::create_directory(pointer);
+    const auto priorEpoch = f.Session.WorldEpoch();
+    f.KeyEvent(Key::KEY_ENTER);
+    f.PublishUI();
+    const auto &failure = f.Session.LastPersistenceResult();
+    Require(!failure.Succeeded() && failure.Rejection == api::Reason::StorageFailure && priorEpoch != f.Session.WorldEpoch(),
+            "storage fixture did not reach new-world publication and rollback");
+    Require(f.UI.Read().GuideReceiptKey == "Create.StorageFailure" && !failure.Message.empty()
+            && f.UI.Read().GuideDiagnostic == failure.Message && !f.UI.Read().GardenSurface,
+            "world recovery discarded localized feedback or the underlying storage diagnostic");
+}
+
+void CrystalForegroundInput() {
+    using namespace pixel;
+    Fixture f;
+    Require(f.Session.Control(NativeCaller::Input, api::CreateForceGarden{}).Succeeded(), "garden setup failed");
+    f.PublishUI();
+    Require(f.UI.Read().GardenCrystalEnabled, "active crystal missing from publication");
+    const auto surface = f.UI.Read().GardenSurface.value();
+    const api::Cell clicked{GardenCrystalX + 1, surface - 4};
+    f.Camera.GetCamera().SetWorldPosition(WorldPosition::FromCells(clicked.X + .5, clicked.Y + .5));
+    const MousePointerState pointer{{400, 300}, f.Framebuffer, f.Framebuffer};
+    const auto rightClick = [&](Mod mods = {}) {
+        f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_RIGHT, ButtonAction::ACTION_PRESS, int(mods), pointer);
+    };
+    const auto collected = [&](items::ItemId item) {
+        const auto *receipt = f.Session.LastAction(NativeCaller::Input);
+        const auto *result = receipt ? std::get_if<api::MaterialResult>(&receipt->Result) : nullptr;
+        return result && result->Target == clicked && result->Collected == items::ItemAmount{item, 1};
+    };
+    auto &world = testing::SessionAccess::World(f.Session);
+    world.SetCell(clicked.X, clicked.Y, {CellTypeId::Stone});
+    rightClick();
+    Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::Air && collected(items::ItemId::Stone),
+            "crystal intercepted foreground mining");
+
+    world.SetCell(clicked.X, clicked.Y, {CellTypeId::LitTorch});
+    rightClick(Mod::MOD_SHIFT);
+    Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::UnlitTorch, "crystal intercepted torch toggle");
+    rightClick();
+    Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::Air && collected(items::ItemId::Torch),
+            "crystal intercepted torch pickup");
+
+    for (int x = 516; x < 530; ++x)
+        Require(f.Session.Execute(NativeCaller::Input, api::MineRegion{{x, surface + 2}, {}}).Applied(), "emitter stock missing");
+    Require(f.Session.Execute(NativeCaller::Input, api::PlaceDevice{clicked}).Applied(), "foreground emitter setup failed");
+    rightClick(Mod::MOD_CONTROL);
+    Require(f.Session.GetDevices().Snapshot().front().Fuel == 8, "crystal intercepted emitter supply");
+    rightClick();
+    Require(f.Session.GetDevices().Snapshot().front().Enabled, "crystal intercepted emitter toggle");
+    rightClick(Mod::MOD_SHIFT);
+    Require(f.Session.GetDevices().Count() == 0, "crystal intercepted emitter recycling");
+
+    rightClick();
+    Require(std::holds_alternative<api::ForceObserved>(f.Session.LastAction(NativeCaller::Input)->Result),
+            "cleared foreground did not expose the active crystal");
+    Require(f.Session.Control(NativeCaller::Debug, api::ClearRunning{}).Succeeded(), "could not disable crystal");
+    f.PublishUI();
+    Require(!f.UI.Read().GardenCrystalEnabled, "disabled crystal was still published as interactive");
+    for (const auto mods : {Mod{}, Mod::MOD_SHIFT}) {
+        const auto old = f.Session.LastAction(NativeCaller::Input)->Key;
+        rightClick(mods);
+        const auto *result = f.Session.LastAction(NativeCaller::Input);
+        Require(result->Key.Sequence == old.Sequence + 1 && result->Rejection == api::Reason::Blocked
+                && std::holds_alternative<api::MaterialResult>(result->Result),
+                "disabled crystal intercepted an empty-cell mining request");
+    }
+}
+
+void OrdinaryGardenTrail() {
+    using namespace pixel;
+    Fixture f(testing::ReadPlayerProfile("normal"));
+    f.Session.EnableSimulationThread();
+    const auto frame = [&] {
+        f.Session.BeginFrame();
+        f.Input.RefreshActionFeedback();
+        f.Session.Tick(1.f / 60, f.Input.ConsumePlayerInput());
+        f.Input.UpdateCamera(1.f / 60);
+    };
+    const auto walk = [&](int x) {
+        const auto position = [&] { return f.Session.GetPlayer()->GetWorldPosition().Cell().X; };
+        const bool right = position() < x;
+        const auto key = right ? Key::KEY_D : Key::KEY_A;
+        f.KeyEvent(key);
+        for (unsigned i = 0; i < 360 && (right ? position() < x : position() > x); ++i) frame();
+        f.KeyEvent(key, ButtonAction::ACTION_RELEASE);
+        for (int i = 0; i < 30; ++i) frame();
+        Require(std::abs(position() - x) < 3, "trail blocked");
+        f.PublishUI();
+    };
+    const auto click = [&](int64_t x, int64_t y, MouseButton button, Mod mods = Mod{}) {
+        const auto view = f.Camera.GetView();
+        MousePointerState pointer{{}, f.Framebuffer, f.Framebuffer};
+        pointer.Position = {((x - view.WorldOriginCells[0]) + .5) * view.CellSizePixels[0] - view.OriginPixels[0],
+                            ((y - view.WorldOriginCells[1]) + .5) * view.CellSizePixels[1] - view.OriginPixels[1]};
+        f.Input.OnMouseButtonEvent(button, ButtonAction::ACTION_PRESS, int(mods), pointer);
+        frame();
+        f.Input.RefreshActionFeedback();
+        f.PublishUI();
+    };
+    f.PublishUI();
+    f.KeyEvent(Key::KEY_G);
+    f.KeyEvent(Key::KEY_ENTER);
+    f.PublishUI();
+    const auto y = f.UI.Read().GardenSurface.value();
+    f.KeyEvent(Key::KEY_MINUS);
+    walk(GardenCrystalX + 5);
+    const auto stick = f.UI.HeldItem().value();
+    const auto initial = f.Session.GetInventory().FindInstance(f.Session.PlayerInventory(), stick)->FormulaVersion;
+    const api::Cell crystal{GardenCrystalX, y - 4};
+    click(crystal.X, crystal.Y, MouseButton::MOUSE_BUTTON_RIGHT, Mod::MOD_SHIFT);
+    Require(f.UI.Read().GuideReceipt == "Inspect the cyan crystal first", "copy before observation was not refused");
+    click(crystal.X, crystal.Y, MouseButton::MOUSE_BUTTON_RIGHT);
+    Require(f.Session.LastAction(NativeCaller::Input)->Applied(), "inspect action did not commit");
+    f.KeyEvent(Key::KEY_6);
+    Require(!f.UI.HeldItem(), "empty slot fixture unexpectedly occupied");
+    click(crystal.X, crystal.Y, MouseButton::MOUSE_BUTTON_RIGHT, Mod::MOD_SHIFT);
+    Require(f.UI.Read().GuideReceipt == "Hold a wooden stick", "empty hand learned crystal formula");
+    f.KeyEvent(Key::KEY_7);
+    click(crystal.X, crystal.Y, MouseButton::MOUSE_BUTTON_RIGHT, Mod::MOD_SHIFT);
+    Require(f.UI.Read().GuideReceipt == "Hold a wooden stick", "torch learned crystal formula");
+    f.KeyEvent(Key::KEY_1);
+    const auto global = f.Session.AppliedProgram();
+    click(crystal.X, crystal.Y, MouseButton::MOUSE_BUTTON_RIGHT, Mod::MOD_SHIFT);
+    Require(f.UI.Read().GuideReceipt == "Crystal formula copied" && f.Session.AppliedProgram() == global,
+            "copy did not update the selected stick only");
+    Require(f.Session.CopyGardenFormula(f.Session.WorldEpoch(), crystal, stick, initial).Rejection == api::Reason::StaleProgram,
+            "old item version accepted for crystal copy");
+    click(crystal.X + 12, y - 4, MouseButton::MOUSE_BUTTON_LEFT);
+    Require(f.Session.LastAction(NativeCaller::Input)->Applied() && std::holds_alternative<api::ActivationResult>(
+            f.Session.LastAction(NativeCaller::Input)->Result), "native stick use did not cast crystal");
+    f.Session.Control(NativeCaller::Driver, api::SetPaused{true});
+    click(crystal.X, crystal.Y, MouseButton::MOUSE_BUTTON_RIGHT, Mod::MOD_SHIFT);
+    Require(f.UI.Read().GuideReceipt == "GamePaused", "paused player copied a formula");
+    f.Session.Control(NativeCaller::Driver, api::SetPaused{false});
+
+    walk(523);
+    f.KeyEvent(Key::KEY_E);
+    Require(f.UI.Read().GuideReceipt == "Queued", "build shown as committed before simulation");
+    frame();
+    f.Input.RefreshActionFeedback();
+    Require(f.UI.Read().GuideReceipt == "InsufficientItems", "missing cost did not surface");
+    for (int x = 516; x < 530; ++x) click(x, y + 2, MouseButton::MOUSE_BUTTON_RIGHT);
+    f.KeyEvent(Key::KEY_TAB);
+    f.KeyEvent(Key::KEY_TAB);
+    Require(!f.UI.IsExpanded() && !f.UI.Read().GuideOpen, "checking stock did not close the guide");
+    f.KeyEvent(Key::KEY_E);
+    Require(f.UI.Read().GuideReceiptKey == "Queued", "closed guide suppressed the build request");
+    frame();
+    f.Input.RefreshActionFeedback();
+    f.KeyEvent(Key::KEY_G);
+    f.PublishUI();
+    Require(f.Session.GetDevices().FindAt(GardenDeviceX, y - 2)
+            && f.UI.Read().GuideReceiptKey == "OK" && f.UI.Read().GuideOperation == "BUILD",
+            "closed-guide build did not commit or lost its receipt");
+    click(GardenDeviceX, y - 2, MouseButton::MOUSE_BUTTON_RIGHT, Mod::MOD_CONTROL);
+    Require(f.UI.Read().Fuel == 8, "native supply failed to move coal");
+    click(GardenDeviceX, y - 2, MouseButton::MOUSE_BUTTON_RIGHT);
+    for (unsigned i = 0; i < GardenMatureSteps + 2; ++i) frame();
+    f.PublishUI();
+    Require(f.UI.Read().HomeGrowth == GardenMatureSteps && f.UI.Read().Fuel < 8 && !f.PanelToggles && !f.EditorToggles,
+            "normal profile did not finish the coal-powered garden through native controls");
+}
+
 void InventoryInput() {
     Fixture f;
     f.KeyEvent(Key::KEY_TAB);
@@ -488,6 +714,10 @@ int main() {
         FormulaInputAndContinuousAim();
         FormulaInputWithSimulationThread();
         DeviceInput();
+        GardenReceiptOrdering();
+        GardenStorageDiagnostic();
+        CrystalForegroundInput();
+        OrdinaryGardenTrail();
         InventoryInput();
         GameMenuBlocksGameplay();
         ElementBrushInput();

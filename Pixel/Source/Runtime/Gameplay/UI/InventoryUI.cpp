@@ -21,7 +21,7 @@ Rect InventoryLayout::Placement(std::array<int, 2> framebuffer, float uiScale) {
     return {16 * scale, 16 * scale, Width * scale, Height * scale};
 }
 
-InventoryUI::InventoryUI(items::PlayerProfile profile) : Profile(std::move(profile)) {
+InventoryUI::InventoryUI(items::PlayerProfile profile, std::shared_ptr<NativeText> text) : Text(std::move(text)), Profile(std::move(profile)) {
     for (const auto &entry : Profile.StartingInventory())
         BagTypes[entry.BagSlot] = entry.Amount.Item;
 
@@ -51,7 +51,16 @@ void InventoryUI::ResetBindings() {
     View.Selected = 0;
 }
 
-void InventoryUI::ToggleInventory() { View.Expanded = !View.Expanded; }
+void InventoryUI::ToggleInventory() {
+    View.GuideOpen = false;
+    View.Expanded = !View.Expanded;
+}
+
+void InventoryUI::ToggleGuide(bool persistent) {
+    View.Expanded = false;
+    View.GuideOpen = !View.GuideOpen;
+    View.Persistent = persistent;
+}
 bool InventoryUI::CloseInventory() {
     if (!View.Expanded)
         return false;
@@ -89,7 +98,7 @@ void InventoryUI::ProjectStack(const api::ItemStackObservation &stack) {
         if (stack.InstanceId && !BagTypes[i] && slot == BagTypes.size()) slot = i;
     }
     if (slot == BagTypes.size()) throw std::logic_error("inventory entry has no visible bag slot");
-    View.BagSlots[slot] = {item, stack.Quantity, stack.Reserved, stack.InstanceId};
+    View.BagSlots[slot] = {item, stack.Quantity, stack.Reserved, stack.InstanceId, stack.FormulaVersion};
 }
 
 void InventoryUI::ApplyStartingBindings() {
@@ -121,7 +130,8 @@ bool InventoryUI::PointerPress(float x, float y, std::array<int, 2> framebuffer,
     y = (y - placement.Y) * InventoryLayout::Height / placement.Height;
     const bool inHotbar = Rect{0, 0, InventoryLayout::Width, InventoryLayout::HotbarHeight}.Contains(x, y);
     const bool inBag = View.Expanded && Rect{0, 120, InventoryLayout::Width, InventoryLayout::Height - 120}.Contains(x, y);
-    if (!inHotbar && !inBag)
+    const bool inGuide = View.GuideOpen && Rect{0, 120, InventoryLayout::Width, float(View.GuideHeight())}.Contains(x, y);
+    if (!inHotbar && !inBag && !inGuide)
         return false;
     if (!primary)
         return true;
@@ -154,6 +164,21 @@ void InventoryUI::Publish(const api::GameplayObservation *gameplay, items::Conta
         ResetBindings();
         View.Expanded = false;
     }
+    View.Epoch = gameplay ? gameplay->Stamp.WorldEpoch : 0;
+    View.GardenSurface.reset();
+    View.GardenCrystalEnabled = false;
+    View.HomeGrowth = View.Fuel = 0;
+    if (gameplay && gameplay->Garden) {
+        const auto &garden = gameplay->Garden->State;
+        View.GardenSurface = garden.SurfaceY;
+        View.GardenCrystalEnabled = garden.CrystalEnabled;
+        View.HomeGrowth = garden.HomeGrowth;
+        const auto device = std::find_if(gameplay->Devices.begin(), gameplay->Devices.end(), [&](const auto &value) {
+            return value.Anchor == api::Cell{GardenDeviceX, garden.SurfaceY - 2};
+        });
+        if (device != gameplay->Devices.end()) View.Fuel = device->Fuel.value_or(0);
+    }
+    if (newWorld && GuideReceiptEpoch != WorldEpoch) SetGuideReceipt(WorldEpoch);
     View.BagSlots.fill({});
     View.Capacity = View.Quantity = 0;
     if (gameplay) {
@@ -185,8 +210,9 @@ void InventoryUI::Publish(const api::GameplayObservation *gameplay, items::Conta
 }
 
 const Canvas &InventoryUI::Paint() {
-    if (!Painted || *Painted != View) {
-        PaintInventory(View, Image.Pixels);
+    if (!Painted || *Painted != View || PaintedLocale != Text->Locale()) {
+        PaintInventory(View, Image.Pixels, *Text);
+        PaintedLocale = Text->Locale();
         ++Image.Revision;
         Painted = View;
     }

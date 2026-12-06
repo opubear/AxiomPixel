@@ -1159,6 +1159,159 @@ void FormulaGameplayGpu() {
     std::cout << "Formula GPU passed: process triple bolt and three carriers, yellow readback, slots, step, F1, resize, device body/port and sustained field install/remove readback\n";
 }
 
+// Exercise the public controls through the production window and render setup.
+// The harness may inspect the completed frame, but never writes session state.
+void GardenPlayGpu() {
+    const ScopedEnvironmentVariable profile("PIXEL_PLAYER_PROFILE", "normal");
+    const ScopedEnvironmentVariable seed("PIXEL_WORLD_SEED", "42");
+    const ScopedEnvironmentVariable window("PIXEL_SIMULATION_WINDOW", "256");
+    auto player = std::make_unique<PixelGame>();
+    auto *game = player.get();
+    auto &session = game->GetSession();
+    auto setup = CreatePixelRenderSetup(*game);
+    auto production = setup.CreatePolicy;
+    PixelRender *renderer = nullptr;
+    setup.CreatePolicy = [&](DynamicRHI &rhi, IRenderSceneInterface *scene) {
+        auto policy = production(rhi, scene);
+        renderer = dynamic_cast<PixelRender *>(policy.get());
+        return policy;
+    };
+    PixelSmokeApplication app(std::move(player), {.EnableDebugUI = true});
+    app.Engine->SetRender(std::move(setup));
+    app.Initialize();
+    app.Begin();
+    auto &platform = *app.Engine->GetPlatform();
+    const auto frames = [&](unsigned count, float duration = 1.f / 60) {
+        for (unsigned i = 0; i < count; ++i) {
+            platform.PollEvents();
+            Require(app.FrameBegin(), "garden play window unavailable");
+            app.Engine->GetInput()->Dispatch();
+            app.Tick(duration);
+            app.FrameEnd();
+        }
+    };
+    const auto captureGuide = [&](const char *name) {
+        const auto *directory = std::getenv("PIXEL_GARDEN_CAPTURE_DIR");
+        if (!directory) return;
+        std::filesystem::create_directories(directory);
+        const auto &canvas = game->GetUI().Paint();
+        const auto target = std::filesystem::path(directory) / name;
+        std::ofstream output(target, std::ios::binary);
+        output.exceptions(std::ios::failbit | std::ios::badbit);
+        output << "P6\n" << pixel::ui::InventoryLayout::Width << ' ' << pixel::ui::InventoryLayout::Height << "\n255\n";
+        for (size_t i = 0; i < canvas.Pixels.size(); i += 4)
+            output.write(reinterpret_cast<const char *>(canvas.Pixels.data() + i), 3);
+    };
+    const auto key = [&](int code, bool down) {
+        platform.OnKeyButtonCallback(code, 0, down ? GLFW_PRESS : GLFW_RELEASE, 0);
+        frames(3);
+    };
+    const auto tap = [&](int code) { key(code, true); key(code, false); };
+    const auto walk = [&](int64_t destination) {
+        const auto x = [&] { return session.GetPlayer()->GetWorldPosition().Cell().X; };
+        const bool right = x() < destination;
+        const auto code = right ? GLFW_KEY_D : GLFW_KEY_A;
+        key(code, true);
+        for (unsigned i = 0; i < 420 && (right ? x() < destination : x() > destination); ++i) frames(1);
+        key(code, false);
+        Require(std::abs(x() - destination) < 4, "garden trail inaccessible on foot");
+    };
+    const auto click = [&](int64_t x, int64_t y, int button, int mods = 0) {
+        const auto view = game->GetView();
+        int w, h, fw, fh;
+        glfwGetWindowSize(platform.GetWindows(), &w, &h);
+        platform.GetFramebufferSize(fw, fh);
+        const auto px = ((x - view.WorldOriginCells[0] + .5) * view.CellSizePixels[0] - view.OriginPixels[0]) * w / fw;
+        const auto py = ((y - view.WorldOriginCells[1] + .5) * view.CellSizePixels[1] - view.OriginPixels[1]) * h / fh;
+        Require(px >= 0 && px < w && py >= 0 && py < h, "garden target off screen");
+        // Deliver the same ordered platform callbacks as GLFW. The button
+        // snapshots this cursor event even when the OS declines a cursor warp.
+        platform.OnCursorPosCallback(px, py);
+        platform.OnButtonCallback(button, GLFW_PRESS, mods);
+        frames(3);
+        platform.OnButtonCallback(button, GLFW_RELEASE, mods);
+        frames(3);
+    };
+
+    frames(4);
+    auto &ui = game->GetUI();
+    Require(ui.Read().Quantity == 8 && !session.IsPersistent() && session.GetSelectedWindStrategy() == pixel::WindStrategyKind::Empty,
+            "ordinary temporary player must start with eight torches and empty wind");
+    tap(GLFW_KEY_G);
+    Require(ui.Read().GuideOpen && !ui.Read().GardenSurface, "native garden entry missing");
+    tap(GLFW_KEY_ENTER);
+    Require(ui.Read().GardenSurface.has_value(), "garden confirmation did not replace the world");
+    const auto surface = *ui.Read().GardenSurface;
+    // Zoom out through normal controls so that the deposit strip fits on screen.
+    tap(GLFW_KEY_MINUS);
+    walk(pixel::GardenCrystalX + 5);
+    frames(30);
+    Require(ui.HeldItem() && ui.HeldItem()->Item == pixel::items::ItemId::WoodenStick, "trail pickup missing");
+    const auto stick = *ui.HeldItem();
+    const auto initial = session.GetInventory().FindInstance(session.PlayerInventory(), stick)->FormulaVersion;
+    click(pixel::GardenCrystalX, surface - 4, GLFW_MOUSE_BUTTON_RIGHT, GLFW_MOD_SHIFT);
+    Require(session.GetInventory().FindInstance(session.PlayerInventory(), stick)->FormulaVersion == initial,
+            "unobserved crystal granted a formula");
+    click(pixel::GardenCrystalX, surface - 4, GLFW_MOUSE_BUTTON_RIGHT);
+    Require(session.LastAction(pixel::NativeCaller::Input) && session.LastAction(pixel::NativeCaller::Input)->Applied(),
+            "crystal observation did not commit");
+    click(pixel::GardenCrystalX, surface - 4, GLFW_MOUSE_BUTTON_RIGHT, GLFW_MOD_SHIFT);
+    Require(session.GetInventory().FindInstance(session.PlayerInventory(), stick)->FormulaVersion > initial,
+            "observed crystal did not teach held stick");
+    click(pixel::GardenCrystalX + 12, surface - 4, GLFW_MOUSE_BUTTON_LEFT);
+    const auto *cast = session.LastAction(pixel::NativeCaller::Input);
+    Require(cast && cast->Applied() && std::holds_alternative<pixel::api::ActivationResult>(cast->Result),
+            "crystal push did not activate from the stick");
+    std::cout << "Picked up trail stick, rejected unobserved copy, inspected crystal, copied and cast push.\n";
+
+    walk(523);
+    frames(35);
+    // Render the admitted action while the simulation accumulator is still short of a step.
+    platform.OnKeyButtonCallback(GLFW_KEY_E, 0, GLFW_PRESS, 0);
+    frames(3, 0);
+    Require(ui.Read().GuideReceipt == "Queued" && ui.Read().GuideOperation == "BUILD" && !ui.Read().Fuel,
+            "admitted construction displayed a terminal result before the step");
+    captureGuide("guide-queued.ppm");
+    key(GLFW_KEY_E, false);
+    const auto *refusal = session.LastAction(pixel::NativeCaller::Input);
+    Require(refusal && refusal->Rejection == pixel::api::Reason::InsufficientItems, "unfunded emitter was not refused");
+    for (int64_t x = 516; x < 530; ++x) {
+        click(x, surface + 2, GLFW_MOUSE_BUTTON_RIGHT);
+        const auto *mined = session.LastAction(pixel::NativeCaller::Input);
+        Require(mined && mined->Applied() && std::get<pixel::api::MaterialResult>(mined->Result).Collected.has_value(),
+                "garden ore did not enter inventory");
+    }
+    tap(GLFW_KEY_TAB);
+    Require(ui.IsExpanded() && !ui.Read().GuideOpen, "opening the inventory did not dismiss the guide");
+    tap(GLFW_KEY_TAB);
+    Require(!ui.IsExpanded() && !ui.Read().GuideOpen, "closing the inventory unexpectedly reopened the guide");
+    tap(GLFW_KEY_E);
+    Require(!session.GetDevices().Snapshot().empty(), "emitter was not built with the guide closed");
+    tap(GLFW_KEY_G);
+    click(pixel::GardenDeviceX, surface - 2, GLFW_MOUSE_BUTTON_RIGHT, GLFW_MOD_CONTROL);
+    Require(ui.Read().Fuel == 8, "eight mined coal did not reach the emitter");
+    click(pixel::GardenDeviceX, surface - 2, GLFW_MOUSE_BUTTON_RIGHT);
+    for (unsigned i = 0; i < 210 && ui.Read().HomeGrowth < pixel::GardenMatureSteps; ++i) frames(1);
+    frames(4);
+    Require(ui.Read().HomeGrowth == pixel::GardenMatureSteps && ui.Read().Fuel < 8, "home bed did not bloom using coal");
+    captureGuide("guide-bloom.ppm");
+    Require(renderer, "production garden renderer missing");
+    const auto frame = renderer->PublishedFrame();
+    const auto bloom = std::find_if(frame.GardenDraws.begin(), frame.GardenDraws.end(), [](const auto &part) {
+        return part.Object == GardenObject::HomePlant && part.Color[0] > .9f;
+    });
+    Require(bloom != frame.GardenDraws.end(), "ripe flower missing from the native render frame");
+    app.Engine->GetRHI()->WaitIdle();
+    const auto &scene = renderer->SceneColor(app.Engine->GetFrameState().Token.Slot);
+    const auto image = ReadColor(scene);
+    const auto bx = uint32_t(bloom->CenterRadius[0]), by = uint32_t(bloom->CenterRadius[1]);
+    Require(bx < scene.Desc.Width && by < scene.Desc.Height && image[(size_t(by) * scene.Desc.Width + bx) * 4] > 240,
+            "home bloom missing from GPU readback");
+    std::cout << "Mined 4 stone, 2 copper, 8 coal. Built, supplied and ran emitter. Home growth " << ui.Read().HomeGrowth
+              << "/180, fuel " << ui.Read().Fuel << ". Native bloom readback at " << bx << ',' << by << ". Temporary progress ends on exit.\n";
+    app.Shutdown();
+}
+
 void ForceGardenGameplayGpu(bool aid = false) {
     // This fixture measures the rendered effect of guaranteed aid. The normal
     // PseudoLLM may legitimately choose NoAction and is covered separately.
@@ -2452,6 +2605,20 @@ void InventoryUIGpu() {
             "game-menu.ppm", {{.35f, .35f, .35f, 1}},
             {pixel::ui::GameMenuLayout::Width, pixel::ui::GameMenuLayout::Height, pixel::ui::GameMenuLayout::Placement});
     }
+    const auto firstLanguage = input->GetGameMenu().Paint().Pixels;
+    const auto extent = app.Engine->GetRHI()->GetPresentationExtent();
+    const std::array size{int(extent.Width), int(extent.Height)};
+    const auto bounds = pixel::ui::GameMenuLayout::Placement(size, input->GetUIScale());
+    const auto button = pixel::ui::GameMenuLayout::LanguageButton();
+    const MousePointerState click{{bounds.X + (button.X + button.Width / 2) * bounds.Width / pixel::ui::GameMenuLayout::Width,
+                                  bounds.Y + (button.Y + button.Height / 2) * bounds.Height / pixel::ui::GameMenuLayout::Height}, size, size};
+    input->OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, click);
+    for (int i = 0; i < 4; ++i) token = Draw(app);
+    app.Engine->GetRHI()->WaitIdle();
+    Require(input->GetGameMenu().Paint().Pixels != firstLanguage, "language button did not repaint the native menu");
+    VerifyCanvasComposite(*app.Engine, policy->SceneColor(token.Slot), input->GetGameMenu().Paint(),
+        "game-menu-language.ppm", {{.35f, .35f, .35f, 1}},
+        {pixel::ui::GameMenuLayout::Width, pixel::ui::GameMenuLayout::Height, pixel::ui::GameMenuLayout::Placement});
     input->OnKeyEvent(Key::KEY_ESCAPE, 0, ButtonAction::ACTION_PRESS, Mod{});
     Require(!input->IsGameMenuOpen(), "second Escape did not close the native menu");
     Draw(app);
@@ -2686,6 +2853,7 @@ void RunPixelDebugUISmoke();
 void RunPixelGamePauseUISmoke();
 void RunPixelCalendarUISmoke();
 void RunPixelFormulaUISmoke();
+void CheckGardenReplacementMode(pixel::SessionMode mode);
 void RunPixelGardenUISmoke();
 void RunPixelGardenAidUISmoke();
 int main(int argc, char **argv) {
@@ -2781,6 +2949,18 @@ int main(int argc, char **argv) {
         if (argc == 2 && std::string_view(argv[1]) == "--garden-aid-only") {
             ForceGardenGameplayGpu(true);
             RunPixelGardenAidUISmoke();
+            return 0;
+        }
+        if (argc == 2 && std::string_view(argv[1]) == "--garden-play-only") {
+            GardenPlayGpu();
+            return 0;
+        }
+        if (argc == 2 && std::string_view(argv[1]) == "--garden-replacement-only") {
+            pixel::io::TemporaryDirectory saves("pixel-garden-modes-");
+            const ScopedEnvironmentVariable root("PIXEL_SAVE_ROOT", saves.Path().string().c_str());
+            const ScopedEnvironmentVariable window("PIXEL_SIMULATION_WINDOW", "256");
+            CheckGardenReplacementMode(pixel::SessionMode::Temporary);
+            CheckGardenReplacementMode(pixel::SessionMode::Persistent);
             return 0;
         }
         if (argc == 2 && std::string_view(argv[1]) == "--garden-only") {
