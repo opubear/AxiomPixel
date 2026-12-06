@@ -33,6 +33,20 @@ void BudgetRefusalsPreserveDomainTransactions() {
     const auto published = world.ReadBuffers();
     const auto stamp = session.CurrentCommit();
     const auto stock = inventory.Inspect(bag);
+    int frameOwner;
+    auto release = session.FrameStorageRelease(&frameOwner);
+    Check(session.ReserveFrameStorage(&frameOwner, 4096, false), "initial frame reservation failed");
+    session.CommitFrameStorage(&frameOwner, 2048);
+    Check(session.ReserveFrameStorage(&frameOwner, 8192, true)
+          && world.PublicationBytesFor(&frameOwner) == 10240, "resize did not include retained frame bytes");
+    session.CommitFrameStorage(&frameOwner, 8192);
+    int competingOwner;
+    Check(!session.ReserveFrameStorage(&competingOwner, UINT64_MAX, false)
+          && world.PublicationBytesFor(&competingOwner) == 0, "overflowing reservation displaced another owner");
+    Check(!session.ReserveFrameStorage(&frameOwner, stream.BudgetBytes, true)
+          && world.PublicationBytesFor(&frameOwner) == 8192, "refused resize changed retained frame budget");
+    release();
+    Check(world.PublicationBytesFor(&frameOwner) == 0, "retired frame kept its reservation");
     testing::WorldAccess::SaturateBudget(world);
     Check(session.Execute(NativeCaller::Driver, api::MineRegion{{10, 10}, {}}).Rejection == api::Reason::WaitingForBudget
           && inventory.Inspect(bag) == stock && world.GetCell(10, 10).Type == CellTypeId::Stone,
@@ -68,7 +82,18 @@ void BudgetRefusalsPreserveDomainTransactions() {
 }
 }
 
+void FrameCanOutliveSession() {
+    int frameOwner;
+    std::function<void()> release;
+    {
+        GameSession session;
+        release = session.FrameStorageRelease(&frameOwner);
+        Check(session.ReserveFrameStorage(&frameOwner, 4096, false), "could not reserve frame storage");
+    }
+    release();
+}
+
 int main() {
-    try { BudgetRefusalsPreserveDomainTransactions(); std::cout << "Buffer action transactions passed\n"; }
+    try { FrameCanOutliveSession(); BudgetRefusalsPreserveDomainTransactions(); std::cout << "Buffer action transactions passed\n"; }
     catch (const std::exception &error) { std::cerr << error.what() << '\n'; return 1; }
 }

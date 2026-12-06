@@ -331,17 +331,17 @@ void DrawEnvironment(GameSession &session, GamePresentation &presentation) {
             if (session.IsPersistent() && ImGui::Button("Save world"))
                 session.Control(NativeCaller::Debug, api::SaveWorld{});
         }
-        if (World.UsesPixelWind()) {
-            const auto &report = World.GetPixelWind().GetReport();
+        if (World.WindDiagnostics().UsesReference()) {
+            const auto &report = World.WindDiagnostics().GetReference().GetReport();
             ImGui::Text("Divergence RMS: %.3g (%s)", report.RmsDivergence, report.Converged ? "converged" : "NOT converged");
             ImGui::TextDisabled("CPU reference: use single steps for large worlds.");
         }
-        if (const auto *adaptive = World.GetAdaptiveWind()) {
+        if (const auto *adaptive = World.WindDiagnostics().GetAdaptive()) {
             const auto &report = adaptive->GetReport();
             ImGui::Text("Leaves: %zu; face divergence RMS: %.3g (%s)", adaptive->GetLeafCount(), report.RmsDivergence, report.Converged ? "converged" : "NOT converged");
             ImGui::TextDisabled("First-order CPU prototype; use single steps.");
         }
-        if (const auto *lbm = World.GetLbmWind()) {
+        if (const auto *lbm = World.WindDiagnostics().GetLbm()) {
             const auto &report = lbm->GetReport();
             ImGui::Text("Density: %.3g..%.3g; stabilizations: %llu", report.MinDensity, report.MaxDensity, static_cast<unsigned long long>(report.Stabilizations));
             ImGui::Text("Effective viscosity: %.3g", report.EffectiveViscosity);

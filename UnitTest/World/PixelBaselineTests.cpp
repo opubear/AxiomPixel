@@ -128,16 +128,16 @@ void WorldReferenceIntegration() {
     a.Tick(1.f / 30);
     for (int i = 0; i < 4; ++i)
         b.Tick(1.f / 120);
-    Check(a.GetPixelWind().IsSolid(6, 3), "world edit was not synchronized into reference geometry");
-    Check(a.GetPixelWind().GetReport().Converged, "world reference step failed convergence");
+    Check(a.WindDiagnostics().GetReference().IsSolid(6, 3), "world edit was not synchronized into reference geometry");
+    Check(a.WindDiagnostics().GetReference().GetReport().Converged, "world reference step failed convergence");
     for (uint32_t y = 0; y < 8; ++y)
         for (uint32_t x = 0; x < 12; ++x)
-            Check(a.GetPixelWind().Sample(x + .5f, y + .5f) == b.GetPixelWind().Sample(x + .5f, y + .5f), "reference fixed-step evolution depends on frame rate");
+            Check(a.WindDiagnostics().GetReference().Sample(x + .5f, y + .5f) == b.WindDiagnostics().GetReference().Sample(x + .5f, y + .5f), "reference fixed-step evolution depends on frame rate");
     a.RemoveDirt(6, 3);
     a.Tick(1.f / 60);
-    Check(!a.GetPixelWind().IsSolid(6, 3), "removed obstacle persisted in reference");
+    Check(!a.WindDiagnostics().GetReference().IsSolid(6, 3), "removed obstacle persisted in reference");
     a.ConfigureWind(8);
-    Check(!a.UsesPixelWind() && a.GetWind().IsEnabled(), "switching back left two wind sources enabled");
+    Check(!a.WindDiagnostics().UsesReference() && a.WindDiagnostics().GetCoarse().IsEnabled(), "switching back left two wind sources enabled");
     Check(a.GetBaseForceField().Get(1, 1) == pixel::ForceVector{100, 200}, "solver switching changed base force");
 }
 void BackendConfigurationIsTransactional() {
@@ -152,8 +152,8 @@ void BackendConfigurationIsTransactional() {
         Check(false, "invalid coarse replacement accepted");
     } catch (const std::invalid_argument &) {
     }
-    Check(world.UsesPixelWind() && world.GetForce(3, 3) == referenceForce, "failed coarse replacement destroyed reference state");
-    Check(!world.GetWind().IsEnabled(), "inactive coarse diagnostics are enabled");
+    Check(world.WindDiagnostics().UsesReference() && world.GetForce(3, 3) == referenceForce, "failed coarse replacement destroyed reference state");
+    Check(!world.WindDiagnostics().GetCoarse().IsEnabled(), "inactive coarse diagnostics are enabled");
     world.ConfigureWind(8);
     const auto coarseForce = world.GetForce(3, 3);
     auto referenceSettings = Uniform();
@@ -163,8 +163,8 @@ void BackendConfigurationIsTransactional() {
         Check(false, "invalid reference replacement accepted");
     } catch (const std::invalid_argument &) {
     }
-    Check(!world.UsesPixelWind() && world.GetForce(3, 3) == coarseForce, "failed reference replacement destroyed coarse state");
-    Check(!world.GetPixelWind().IsEnabled(), "inactive reference diagnostics are enabled");
+    Check(!world.WindDiagnostics().UsesReference() && world.GetForce(3, 3) == coarseForce, "failed reference replacement destroyed coarse state");
+    Check(!world.WindDiagnostics().GetReference().IsEnabled(), "inactive reference diagnostics are enabled");
     world.DisableWind();
     Check(world.GetWindEndRow() == 0 && world.GetForce(3, 3) == pixel::ForceVector{}, "disabled backend still contributes force");
     try {

@@ -88,11 +88,8 @@ std::function<void(WorldGridFrame &)> GamePresentation::CreateFramePublisher(Gam
     return [this, &session, &camera, player, snapshot = std::move(snapshot), characterArt = std::move(characterArt), monsterArt = std::move(monsterArt),
             animation = CharacterAnimation{}, holdsTorch = std::move(holdsTorch),
             lights = std::make_shared<render::LightingCache>()](WorldGridFrame &frame) mutable {
-        auto &world = session.GameWorld;
-        const auto lifetime = world.PublicationLifetime();
-        frame.TrackPublication(world.GetMap().GetIdentity(), [&world, lifetime, key = &frame] {
-            if (!lifetime.expired()) world.ReleasePublication(key);
-        });
+        const auto &world = session.GetWorld();
+        frame.TrackPublication(world.GetMap().GetIdentity(), session.FrameStorageRelease(&frame));
         const auto requested = LimitPublication(VisibleWorldRegion(camera.GetView(), camera.GetFramebufferSize()),
                                                 world.PublicationBudget());
         session.RefreshReadView(*snapshot, requested);
@@ -131,9 +128,7 @@ std::function<void(WorldGridFrame &)> GamePresentation::CreateFramePublisher(Gam
             + items::Inventory::MaximumInstancesPerContainer * DroppedItemDrawParts * sizeof(ItemDraw)
             + MaximumBiomeDecorationParts * sizeof(DecorationDraw);
         const bool resizing = frame.GetWidth() != region.Width || frame.GetHeight() != region.Height;
-        const auto previous = world.PublicationBytesFor(&frame);
-        if (!world.ReservePublicationBytes(&frame, capacity + (resizing ? previous : 0))) return;
-        session.SynchronizeReadViews();
+        if (!session.ReserveFrameStorage(&frame, capacity, resizing)) return;
         frame.View = camera.GetView();
         frame.FormulaDraws.clear();
         frame.DeviceDraws.clear();
@@ -189,7 +184,7 @@ std::function<void(WorldGridFrame &)> GamePresentation::CreateFramePublisher(Gam
         auto gameplay = snapshot->Gameplay();
         GameplayFrame = std::move(gameplay);
         CalendarFrame = snapshot->Calendar();
-        world.SetPublicationBytes(&frame, frame.GetMemoryUsage().ReservedBytes() + lights->ReservedBytes() + GameplayFrame->RetainedBytes());
+        session.CommitFrameStorage(&frame, frame.GetMemoryUsage().ReservedBytes() + lights->ReservedBytes() + GameplayFrame->RetainedBytes());
     };
 }
 

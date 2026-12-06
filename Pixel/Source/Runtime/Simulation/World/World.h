@@ -70,13 +70,10 @@ class World {
     WindVelocity SampleWind(CellCoord cell, float offsetX = .5f, float offsetY = .5f) const {
         return Environment.GetWindSimulation().SampleWorld(cell, offsetX, offsetY);
     }
-    const AdaptiveWindField *GetAdaptiveWind() const { return Environment.GetWindSimulation().GetAdaptive(); }
-    const LbmWindField *GetLbmWind() const { return Environment.GetWindSimulation().GetLbm(); }
-    const PixelWindField &GetPixelWind() const { return Environment.GetWindSimulation().GetReference(); }
-    bool UsesPixelWind() const { return Environment.GetWindSimulation().UsesReference(); }
+    // Solver-local reports and samples used by F2 and numerical comparison fixtures.
+    const WindSimulation &WindDiagnostics() const { return Environment.GetWindSimulation(); }
     uint32_t GetWindEndRow() const { return GetWindBounds().Height; }
     void DisableWind();
-    const WindField &GetWind() const { return Environment.GetWindSimulation().GetCoarse(); }
     void AddWindImpulse(double x, double y, float radius, WindVelocity delta) {
         Environment.GetWindSimulation().AddWorldImpulse(x, y, radius, delta);
     }

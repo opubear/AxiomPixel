@@ -350,10 +350,13 @@ void World::SetPublicationBytes(uint64_t bytes) {
 bool World::ReservePublicationBytes(const void *owner, uint64_t bytes) {
     const auto found = PublicationOwners.find(owner);
     const auto previous = found == PublicationOwners.end() ? 0 : found->second;
-    const uint64_t total = PublicationBytes - previous + bytes;
+    const uint64_t otherOwners = PublicationBytes - previous;
+    if (bytes > UINT64_MAX - otherOwners) return false;
+    const uint64_t total = otherOwners + bytes;
     if (Streamer && bytes > previous && !Environment.IsWaitingForBudget() && !TryPrepareBuffers())
         return false;
     const auto scratch = std::max(ScratchReservation, Environment.GetMemoryUsage().ReservedHeapBytes - std::as_const(Environment).GetWindSimulation().GetMemoryUsage().ReservedHeapBytes);
+    if (total > UINT64_MAX - scratch) return false;
     if (Streamer && !Streamer->ReserveExternalBytes(total + scratch, GetSimulationBounds(), !Environment.IsWaitingForBudget()))
         return false;
     PublicationOwners[owner] = bytes;

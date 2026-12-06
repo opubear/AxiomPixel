@@ -228,7 +228,7 @@ void WorldWindCoupling() {
     Check(world.GetCell(5, 6).Type == pixel::CellTypes::Dirt, "disabling wind did not restore gravity");
     world.ConfigureWind(8, Uniform({60, 0}));
     world.GenerateTerrain(12);
-    Check(!world.GetWind().IsEnabled(), "terrain regeneration retained old wind");
+    Check(!world.WindDiagnostics().GetCoarse().IsEnabled(), "terrain regeneration retained old wind");
     world.ConfigureWind(8, Uniform({60, 0}));
     bool rejected = false;
     try {
@@ -236,7 +236,7 @@ void WorldWindCoupling() {
     } catch (const std::out_of_range &) {
         rejected = true;
     }
-    Check(rejected && world.GetWind().Sample(2, 2).X == 60, "invalid wind extent changed the world");
+    Check(rejected && world.WindDiagnostics().GetCoarse().Sample(2, 2).X == 60, "invalid wind extent changed the world");
 
     // Synchronous movement preserves obstacles and advances the front of a chain.
     world.GenerateTerrain(16);
@@ -281,11 +281,11 @@ void WorldWindTimingAndConservation() {
         slow.Tick(1.f / 30);
     for (size_t i = 0; i < fast.ReadState().CellCount(); ++i)
         Check(fast.ReadState().AtIndex(i) == slow.ReadState().AtIndex(i), "wind-driven movement depends on frame rate");
-    Check(Samples(fast.GetWind(), 64, 48) == Samples(slow.GetWind(), 64, 48), "wind solver depends on frame rate");
+    Check(Samples(fast.WindDiagnostics().GetCoarse(), 64, 48) == Samples(slow.WindDiagnostics().GetCoarse(), 64, 48), "wind solver depends on frame rate");
     Check(count(fast) == initialCount && count(slow) == initialCount, "wind movement created or lost material");
     fast.Tick(10);
     slow.Tick(0.25f);
-    Check(Samples(fast.GetWind(), 64, 48) == Samples(slow.GetWind(), 64, 48), "long frame exceeded wind catch-up limit");
+    Check(Samples(fast.WindDiagnostics().GetCoarse(), 64, 48) == Samples(slow.WindDiagnostics().GetCoarse(), 64, 48), "long frame exceeded wind catch-up limit");
 }
 
 void WindDirectionAndDeadZone() {

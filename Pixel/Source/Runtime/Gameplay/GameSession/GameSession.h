@@ -35,8 +35,6 @@ enum class NativeCaller { Input, Debug, Driver };
 enum class SessionMode { Finite, Temporary, Persistent };
 
 namespace testing { struct SessionAccess; }
-class GamePresentation;
-
 class GameSession : public api::WorldWillHost {
   public:
     static constexpr uint32_t WorldWidth = 1024;
@@ -130,12 +128,15 @@ class GameSession : public api::WorldWillHost {
     // Internal consumers track a bounded live projection, never a prepared step.
     std::shared_ptr<CommittedWorldView> CreateReadView();
     void RefreshReadView(CommittedWorldView &view, WorldRect bounds);
+    // Render frame storage is registered, resized and retired at joined frame boundaries.
+    std::function<void()> FrameStorageRelease(const void *owner);
+    bool ReserveFrameStorage(const void *owner, uint64_t bytes, bool resizing);
+    void CommitFrameStorage(const void *owner, uint64_t actualBytes);
     WindStrategyKind GetSelectedWindStrategy() const { return WindKind; }
     const std::filesystem::path &GetSaveDirectory() const { return SaveDirectory; }
     const CheckpointMetrics &LastCheckpointMetrics() const { return SaveMetrics; }
 
   private:
-    friend class GamePresentation; // Snapshot ownership, residency and publication budgets only.
     friend struct testing::SessionAccess; // Fixture construction lives outside production targets.
     void Reset();
     void SpawnSceneActors();

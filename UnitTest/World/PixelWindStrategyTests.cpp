@@ -153,26 +153,26 @@ void AdaptiveFlux() {
     world.FillBaseForce({});
     auto settings = Uniform(WindStrategyKind::Adaptive);
     world.ConfigureWindStrategy(24, settings);
-    const auto emptyLeaves = world.GetAdaptiveWind()->GetLeafCount();
+    const auto emptyLeaves = world.WindDiagnostics().GetAdaptive()->GetLeafCount();
     Check(emptyLeaves == 12, "empty domain not coarsened");
     for (uint32_t y = 0; y < 24; ++y)
         world.PlaceDirt(15, y);
     world.ConfigureWindStrategy(24, settings);
-    const auto *wind = world.GetAdaptiveWind();
+    const auto *wind = world.WindDiagnostics().GetAdaptive();
     Check(wind->GetLeafCount() > emptyLeaves && wind->GetLeafCount() < 32 * 24, "obstacle did not trigger local refinement");
     Check(wind->GetReport().Converged && wind->GetReport().RmsDivergence <= 1.01e-6, "mixed-grid shared flux projection failed");
     Check(std::abs(world.SampleWind(12.5f, 12.5f).X) < 1e-4, "closed wall retained through flow");
     world.RemoveDirt(15, 12);
     world.Tick(1.f / 60);
     world.AddWindImpulse(13, 12.5f, 7, {20, 0});
-    Check(world.GetAdaptiveWind()->GetReport().Converged, "opened adaptive channel projection failed");
+    Check(world.WindDiagnostics().GetAdaptive()->GetReport().Converged, "opened adaptive channel projection failed");
     Check(world.SampleWind(15.5f, 12.5f).X > .01, "pixel-wide adaptive opening carries no flow");
     world.PlaceDirt(15, 12);
     world.Tick(1.f / 60);
     Check(world.SampleWind(15.5f, 12.5f) == WindVelocity{}, "closed adaptive opening still flows");
     world.Fill({CellTypes::Dirt});
     world.Tick(1.f / 60);
-    Check(world.GetAdaptiveWind()->GetLeafCount() == 0 && world.GetAdaptiveWind()->GetReport().Converged, "all-solid adaptive domain failed");
+    Check(world.WindDiagnostics().GetAdaptive()->GetLeafCount() == 0 && world.WindDiagnostics().GetAdaptive()->GetReport().Converged, "all-solid adaptive domain failed");
 }
 void AdaptiveShearTransport() {
     World world(32, 32);
@@ -209,11 +209,11 @@ void LbmMassAndWalls() {
     for (int i = 0; i < 30; ++i)
         world.Tick(1.f / 60);
     Check(std::abs(world.SampleWind(4.5f, 4.5f).X - 8) < 1e-4, "uniform LBM momentum changed");
-    Check(std::abs(world.GetLbmWind()->GetReport().Mass - 384) < 1e-7, "periodic LBM lost mass");
+    Check(std::abs(world.WindDiagnostics().GetLbm()->GetReport().Mass - 384) < 1e-7, "periodic LBM lost mass");
     for (uint32_t y = 0; y < 16; ++y)
         world.PlaceDirt(12, y);
     world.ConfigureWindStrategy(16, settings);
-    const double mass = world.GetLbmWind()->GetReport().Mass;
+    const double mass = world.WindDiagnostics().GetLbm()->GetReport().Mass;
     // Pure solver steps keep wall geometry stationary while checking bounce-back.
     LbmWindField solver(world.ReadState(), 16, settings.Lbm);
     for (int i = 0; i < 40; ++i)

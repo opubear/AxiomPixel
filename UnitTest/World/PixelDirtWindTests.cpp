@@ -89,17 +89,17 @@ void NarrowStackInProductionWorld() {
         pile.Tick(Step);
         empty.Tick(Step);
     }
-    const auto upstreamTop = pile.GetWind().Sample(496, 332);
-    const auto upstreamSide = pile.GetWind().Sample(496, 360);
+    const auto upstreamTop = pile.WindDiagnostics().GetCoarse().Sample(496, 332);
+    const auto upstreamSide = pile.WindDiagnostics().GetCoarse().Sample(496, 360);
     Check(upstreamTop.X > 0 && upstreamTop.Y < -8,
           "air did not turn upward around the top of a narrow stack at production scale");
-    Check(upstreamSide.X < empty.GetWind().Sample(496, 360).X * 0.4f,
+    Check(upstreamSide.X < empty.WindDiagnostics().GetCoarse().Sample(496, 360).X * 0.4f,
           "a thin stack was diluted into a nearly transparent coarse cell");
     const auto field = pile.GetFieldVelocity(496, 332), reference = empty.GetFieldVelocity(496, 332);
     const double cross = double(field.X) * reference.Y - double(field.Y) * reference.X;
     const double dot = double(field.X) * reference.X + double(field.Y) * reference.Y;
     Check(std::abs(std::atan2(cross, dot)) > 0.035, "F1's combined field does not reflect the airflow around the stack");
-    Check(pile.GetCell(512, 344).Type == pixel::CellTypes::Dirt && pile.GetWind().RmsDivergence() < 0.001f,
+    Check(pile.GetCell(512, 344).Type == pixel::CellTypes::Dirt && pile.WindDiagnostics().GetCoarse().RmsDivergence() < 0.001f,
           "stack deflection fixture moved or lost incompressibility");
 }
 
@@ -135,8 +135,8 @@ void ActualMovementFeedback() {
     blocked.Tick(Step);
     empty.Tick(Step);
     Check(falling.GetCell(16, 11).Type == pixel::CellTypes::Dirt, "feedback broke gravity movement");
-    Check(falling.GetWind().Sample(16.5f, 11.5f).Y > 0.1f, "falling dirt did not push still air down");
-    Check(Samples(blocked.GetWind(), 32, 32) == Samples(empty.GetWind(), 32, 32), "blocked dirt used intended rather than actual velocity");
+    Check(falling.WindDiagnostics().GetCoarse().Sample(16.5f, 11.5f).Y > 0.1f, "falling dirt did not push still air down");
+    Check(Samples(blocked.WindDiagnostics().GetCoarse(), 32, 32) == Samples(empty.WindDiagnostics().GetCoarse(), 32, 32), "blocked dirt used intended rather than actual velocity");
     Check(snapshot.Read().AtLocal(16, 10).Type == pixel::CellTypes::Dirt, "feedback changed the published snapshot");
 
     pixel::testing::SimulatedWorld pushed(32, 32), free(32, 32);
@@ -146,8 +146,8 @@ void ActualMovementFeedback() {
     pushed.Tick(Step);
     free.Tick(Step);
     Check(pushed.GetCell(9, 9).Type == pixel::CellTypes::Dirt, "wind no longer pushes dirt");
-    const auto affected = pushed.GetWind().Sample(9.5f, 9.5f);
-    Check(affected.X < free.GetWind().Sample(9.5f, 9.5f).X && affected.Y > 0.1f,
+    const auto affected = pushed.WindDiagnostics().GetCoarse().Sample(9.5f, 9.5f);
+    Check(affected.X < free.WindDiagnostics().GetCoarse().Sample(9.5f, 9.5f).X && affected.Y > 0.1f,
           "wind-pushed dirt did not feed its actual motion back into the air");
     Check(pushed.GetCell(9, 9).Force == pixel::ForceDirection{0, 1}, "coupling transported or overwrote the base field");
 }
@@ -159,44 +159,44 @@ void EditsAndCouplingScope() {
     world.PlaceDirt(20, 10);
     world.Tick(Step);
     Check(world.RemoveDirt(20, 10), "stationary feedback fixture unexpectedly moved");
-    auto withoutDirt = world.GetWind();
+    auto withoutDirt = world.WindDiagnostics().GetCoarse();
     withoutDirt.Step(Step);
     world.Tick(Step);
-    Check(Samples(world.GetWind(), 64, 32) == Samples(withoutDirt, 64, 32), "removed dirt left stale drag or motion behind");
+    Check(Samples(world.WindDiagnostics().GetCoarse(), 64, 32) == Samples(withoutDirt, 64, 32), "removed dirt left stale drag or motion behind");
     world.PlaceDirt(20, 10);
-    withoutDirt = world.GetWind();
+    withoutDirt = world.WindDiagnostics().GetCoarse();
     withoutDirt.Step(Step);
     world.Tick(Step);
-    Check(Samples(world.GetWind(), 64, 32) != Samples(withoutDirt, 64, 32), "new dirt did not enter the feedback mask");
+    Check(Samples(world.WindDiagnostics().GetCoarse(), 64, 32) != Samples(withoutDirt, 64, 32), "new dirt did not enter the feedback mask");
     world.GenerateTerrain(32);
-    Check(!world.GetWind().IsEnabled(), "terrain reset retained wind feedback");
+    Check(!world.WindDiagnostics().GetCoarse().IsEnabled(), "terrain reset retained wind feedback");
     world.ConfigureWind(32, Uniform({20, 0}));
-    withoutDirt = world.GetWind();
+    withoutDirt = world.WindDiagnostics().GetCoarse();
     withoutDirt.Step(Step);
     world.Tick(Step);
-    Check(Samples(world.GetWind(), 64, 32) == Samples(withoutDirt, 64, 32), "dirt outside the wind region changed the wind");
+    Check(Samples(world.WindDiagnostics().GetCoarse(), 64, 32) == Samples(withoutDirt, 64, 32), "dirt outside the wind region changed the wind");
 
     auto settings = Uniform({20, 0});
     settings.DirtDrag = 0;
     world.Fill({pixel::CellTypes::Dirt});
     world.ConfigureWind(64, settings);
-    withoutDirt = world.GetWind();
+    withoutDirt = world.WindDiagnostics().GetCoarse();
     withoutDirt.Step(Step);
     world.Tick(Step);
-    Check(Samples(world.GetWind(), 64, 64) == Samples(withoutDirt, 64, 64), "DirtDrag=0 did not disable feedback");
+    Check(Samples(world.WindDiagnostics().GetCoarse(), 64, 64) == Samples(withoutDirt, 64, 64), "DirtDrag=0 did not disable feedback");
     world.Fill({pixel::CellTypeId::GroundSoil});
     world.ConfigureWind(64, Uniform({20, 0}));
-    withoutDirt = world.GetWind();
+    withoutDirt = world.WindDiagnostics().GetCoarse();
     withoutDirt.Step(Step);
     world.Tick(Step);
-    Check(Samples(world.GetWind(), 64, 64) != Samples(withoutDirt, 64, 64), "fixed ground did not obstruct coarse wind");
+    Check(Samples(world.WindDiagnostics().GetCoarse(), 64, 64) != Samples(withoutDirt, 64, 64), "fixed ground did not obstruct coarse wind");
     Check(world.GetCell(10, 10).Type == pixel::CellTypeId::GroundSoil, "static wind obstacle entered material motion");
     world.Fill({pixel::CellTypeId::Water});
     world.ConfigureWind(64, Uniform({20, 0}));
-    withoutDirt = world.GetWind();
+    withoutDirt = world.WindDiagnostics().GetCoarse();
     withoutDirt.Step(Step);
     world.Tick(Step);
-    Check(Samples(world.GetWind(), 64, 64) != Samples(withoutDirt, 64, 64), "water did not obstruct coarse wind independently of character collision");
+    Check(Samples(world.WindDiagnostics().GetCoarse(), 64, 64) != Samples(withoutDirt, 64, 64), "water did not obstruct coarse wind independently of character collision");
 }
 
 void FeedbackValidation() {

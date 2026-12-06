@@ -896,7 +896,7 @@ void VerifyDefaultWorldField(const pixel::World &world) {
             Require(cell.Type == (height < 512 ? pixel::CellTypes::Dirt : pixel::CellTypes::Empty), "terrain boundary does not match height above the world bottom");
             Require(force == pixel::ForceDirection{0, 1}, "wind changed the base gravity field");
             if (height < 600) {
-                Require(world.GetWind().Sample(float(x) + 0.5f, float(y) + 0.5f) == pixel::WindVelocity{}, "wind leaked below height 600");
+                Require(world.WindDiagnostics().GetCoarse().Sample(float(x) + 0.5f, float(y) + 0.5f) == pixel::WindVelocity{}, "wind leaked below height 600");
                 if (height >= 512)
                     ++stableAirCells;
             }
@@ -1295,7 +1295,7 @@ void BasicWorldGameplay() {
     };
     supplySoil();
     Require(!input->GetSession().IsPaused(), "application must start with a running session");
-    const auto initialWind = world.GetWind().Sample(512.5f, 200.5f);
+    const auto initialWind = world.WindDiagnostics().GetCoarse().Sample(512.5f, 200.5f);
     std::vector<uint32_t> expectedCells(Grid2D::CellCount);
     std::fill(expectedCells.begin() + 512 * Grid2D::Width, expectedCells.end(), 1);
     size_t gameplayFrame = 0;
@@ -1464,13 +1464,13 @@ void BasicWorldGameplay() {
         view.WorldOriginCells = {};
         input->SetView(view);
     }
-    const auto oldWind = world.GetWind().Sample(512.5f, 200.5f);
+    const auto oldWind = world.WindDiagnostics().GetCoarse().Sample(512.5f, 200.5f);
     world.PlaceDirt(512, 200);
     input->Tick(1.f / 60);
     const uint32_t windRow = world.GetCell(513, 200).Type == pixel::CellTypes::Dirt ? 200 : 201;
     Require(world.GetCell(512, 200).Type == pixel::CellTypes::Empty && world.GetCell(513, windRow).Type == pixel::CellTypes::Dirt,
             "default wind did not move an upper-sky block to the right");
-    Require(world.GetWind().Sample(512.5f, 200.5f) != oldWind, "default wind did not evolve");
+    Require(world.WindDiagnostics().GetCoarse().Sample(512.5f, 200.5f) != oldWind, "default wind did not evolve");
     expectedCells[windRow * Grid2D::Width + 513] = 1;
     verify();
     world.RemoveDirt(513, windRow);
@@ -1580,7 +1580,7 @@ void BasicWorldGameplay() {
     VerifyDefaultWorldField(world);
     Require(input->GetSession().GetPlayer() && pixel::CentimetersToCells(input->GetSession().GetPlayer()->X) == 511 && pixel::CentimetersToCells(input->GetSession().GetPlayer()->Y) == 508, "R must reset player");
     pixel::testing::SessionAccess::SetPlayerPosition(input->GetSession(), pixel::WorldPosition::FromCells(530, 508));
-    Require(world.GetWind().Sample(512.5f, 200.5f) == initialWind, "R reset retained wind time or impulse state");
+    Require(world.WindDiagnostics().GetCoarse().Sample(512.5f, 200.5f) == initialWind, "R reset retained wind time or impulse state");
     verify();
     // A block at height 599 must cross the entire stable sky band vertically.
     world.PlaceDirt(520, 424);
@@ -1622,7 +1622,7 @@ std::vector<uint32_t> ExpectedFieldColors(const pixel::World &world) {
     for (uint32_t y = 0; y < Grid2D::Height; ++y)
         for (uint32_t x = 0; x < Grid2D::Width; ++x) {
             const auto base = world.GetCell(x, y).Force;
-            const auto wind = world.GetWind().Sample(float(x) + 0.5f, float(y) + 0.5f);
+            const auto wind = world.WindDiagnostics().GetCoarse().Sample(float(x) + 0.5f, float(y) + 0.5f);
             const double vx = float(base.X) * 60 + wind.X, vy = float(base.Y) * 60 + wind.Y;
             const double length = std::sqrt(vx * vx + vy * vy);
             const auto r = uint32_t(std::lround(255 * (length == 0 ? 0.5 : (vx / length + 1) / 2)));
@@ -1748,8 +1748,8 @@ void ForceFieldDebugGameplay() {
     float largestFeedback = 0;
     for (uint32_t y = 144; y < 224; ++y)
         for (uint32_t x = 448; x < 576; ++x) {
-            const auto coupled = world.GetWind().Sample(float(x) + 0.5f, float(y) + 0.5f);
-            const auto reference = clearSky.GetWind().Sample(float(x) + 0.5f, float(y) + 0.5f);
+            const auto coupled = world.WindDiagnostics().GetCoarse().Sample(float(x) + 0.5f, float(y) + 0.5f);
+            const auto reference = clearSky.WindDiagnostics().GetCoarse().Sample(float(x) + 0.5f, float(y) + 0.5f);
             largestFeedback = std::max(largestFeedback, std::abs(coupled.X - reference.X) + std::abs(coupled.Y - reference.Y));
         }
     Require(largestFeedback > 1, "actual dirt did not change the wind relative to an empty-sky control");

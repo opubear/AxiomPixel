@@ -53,6 +53,24 @@ void GameSession::RefreshReadView(CommittedWorldView &view, WorldRect bounds) {
     GameWorld.SetPublicationBytes(&view, std::max(reserve, view.ReservedBytes()));
 }
 
+std::function<void()> GameSession::FrameStorageRelease(const void *owner) {
+    return [&world = GameWorld, lifetime = GameWorld.PublicationLifetime(), owner] {
+        if (!lifetime.expired()) world.ReleasePublication(owner);
+    };
+}
+
+bool GameSession::ReserveFrameStorage(const void *owner, uint64_t bytes, bool resizing) {
+    const auto previous = resizing ? GameWorld.PublicationBytesFor(owner) : 0;
+    if (bytes > UINT64_MAX - previous || !GameWorld.ReservePublicationBytes(owner, bytes + previous))
+        return false;
+    SynchronizeReadViews();
+    return true;
+}
+
+void GameSession::CommitFrameStorage(const void *owner, uint64_t actualBytes) {
+    GameWorld.SetPublicationBytes(owner, actualBytes);
+}
+
 void GameSession::PublishCommit() {
     if (DeferredPublication) return;
     if (Simulation.HasPendingStep()) throw std::logic_error("publication during pending step");
