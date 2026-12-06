@@ -2,7 +2,7 @@
 #include "Runtime/Gameplay/Actors/Actors.h"
 #include "Runtime/Gameplay/Ecology/RegionalPopulation.h"
 #include "Runtime/Gameplay/Devices/Devices.h"
-#include "Dev/Debug/Garden/ForceGarden.h"
+#include "Runtime/Gameplay/Garden/ForceGarden.h"
 #include "Runtime/Simulation/World/Environment/FieldSources.h"
 #include "Runtime/Gameplay/Authority/AuthorityState.h"
 #include "Runtime/Gameplay/Knowledge/KnowledgeTypes.h"

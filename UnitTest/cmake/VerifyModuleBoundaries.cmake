@@ -58,6 +58,12 @@ foreach(source IN LISTS sources)
             AND (dependency MATCHES "^Runtime/Render/" OR dependency MATCHES "^Runtime/System/IO/Input/"))
             message(FATAL_ERROR "Gameplay depends on a runtime consumer: ${owner} -> ${dependency}")
         endif()
+        if(owner MATCHES "^Runtime/(Gameplay|Render)/" AND dependency MATCHES "^Dev/"
+            AND NOT (owner STREQUAL "Runtime/Gameplay/Application/PixelGame.h"
+                AND (dependency STREQUAL "Dev/Debug/UI/PixelDebugUI.h" OR dependency STREQUAL "Dev/Debug/Performance/GameProfiler.h"))
+            AND NOT dependency MATCHES "^Dev/Debug/Performance/(FrameProfiler|MemoryUsage)\\.h$")
+            message(FATAL_ERROR "Runtime depends on dev implementation: ${owner} -> ${dependency}")
+        endif()
         if(owner MATCHES "^Runtime/System/IO/Input/" AND dependency MATCHES "^(Runtime/(Simulation|Render)|Dev)/")
             message(FATAL_ERROR "Input bypasses gameplay or presentation ports: ${owner} -> ${dependency}")
         endif()

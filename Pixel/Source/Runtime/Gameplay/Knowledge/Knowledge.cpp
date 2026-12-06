@@ -122,8 +122,11 @@ void Journal::BeginRuntime(uint64_t epoch) {
 }
 
 bool Journal::CanDiscover(uint64_t actor, api::Cell location) const {
-    return Data.Discoveries.size() < DiscoveryCapacity
-        || std::any_of(Data.Discoveries.begin(), Data.Discoveries.end(),
+    return Data.Discoveries.size() < DiscoveryCapacity || HasObserved(actor, location);
+}
+
+bool Journal::HasObserved(uint64_t actor, api::Cell location) const {
+    return std::any_of(Data.Discoveries.begin(), Data.Discoveries.end(),
             [&](const auto &entry) { return SameDiscovery(entry, actor, location); });
 }
 

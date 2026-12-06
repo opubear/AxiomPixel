@@ -6,7 +6,7 @@
 
 ## 试玩
 
-F2 展开 `Force garden`，点击 `Create force garden` 创建育圃，开采建造材料并建造 `Home emitter`。首轮试用可保持设备停用且不供煤，便于分辨援助与自建设备的效果。
+F2 展开 `Force garden`，点击 `Replace world with force garden` 创建育圃，开采建造材料并建造 `Home emitter`。首轮试用可保持设备停用且不供煤，便于分辨援助与自建设备的效果。
 
 1. 点击 `Pray for home aid`。原生试玩入口应用固定的 `home/world-will-aid/2`（formula/2） 程序，发起以设备为目标的授权观测和异步请求；该按钮会改变当前玩家所选 process，新实例使用新选择，旧实例保持原程序。M5.5接口工作增加玩家原文输入和取消，当前默认适配器标为PseudoLLM，会随机援助或不行动，进度见[模型交互](ModelServiceIntegration.md)。
 2. 游戏运行时发起祈祷；若结果是NoAction，可重新请求。全局暂停时新请求返回 NotReady，已有请求暂停交付并顺延期限；恢复后继续处理。离线提案仍需通过设备版本、程序、资源槽和当前权限检查。成功后在设备中心安装半径16、向右3600格/秒²、600步寿命的场，家园花床按真实采样成长。没有扣煤、补物料或自动开放权限。

@@ -59,7 +59,7 @@ Pixel/Source/
 | `Runtime/System/LLM, IO, Serialization/` | 与游戏领域无关的异步文本模型接口、文件发布/校验/错误处理、有界文本序列化 |
 | `Runtime/System/Formula/` | 独立C++20过程构式语言、编译产物、运行时与CLI，可单独构建 |
 | `Runtime/System/IO/Input/` | GameInput处理键鼠、控制模式和设备布置；PresentationControl表达显示意图，宿主回调提供应用操作 |
-| `Dev/Debug/Garden, Performance/` | 显式育圃贯穿场景；无UI采样核心与运行时性能报告 |
+| `Dev/Debug/Garden, Performance/` | 育圃援助演示程序；无UI采样核心与运行时性能报告 |
 | `Dev/Debug/Formula/` | formula/2演示预设、启动配置与原生Session动作接入；不进入游戏规则或语言模块 |
 | `Dev/Debug/UI, LLM, Tools/` | ImGui面板与过程源码编辑器、测试专用FakeModel和观察demo |
 
@@ -79,7 +79,7 @@ System中的通用服务不包含角色、设备、世界或权限类型；`Syst
 
 文件原子发布、摘要校验与可复用文本格式位于System；世界区块格式、checkpoint世代策略及领域DTO仍由对应的Simulation/Gameplay模块定义。构式语言不依赖游戏，游戏参数校验和世界适配留在Gameplay；源码编辑器属于Dev/Debug；旧树形编辑器已删除。
 
-Dev/Debug保留当前可运行的开发功能。各领域允许调用无UI的Performance插桩；GameSession在显式选择育圃场景后调用Garden规则，仍由Session持有场景状态并按原存档格式保存。Garden只接收所需世界/角色/构式对象，不访问GameSession私有实现。它依赖底层`PixelFormulaBridge`，不会反向链接`PixelGameplay`；DebugUI由Application装配。这些诊断/场景接点不改变Simulation的单向边界。
+育圃的状态、观测、场景初始化与固定步生长规则归入 `Gameplay/Garden`，由 GameSession 持有并保存。Dev/Debug 保留援助演示程序和开发 UI。Application 装配开发 UI，Gameplay 核心和 Render 仅通过 FrameProfiler 与 MemoryUsage 使用开发层性能插桩。
 
 核心构建依赖为`PixelGameplay → PixelActors → PixelWorld`、`PixelGameplay → PixelFormulaBridge → PixelFormulaProcess`和`PixelPresentation → PixelGameplay/PixelCamera`；`System/IO/Input`构建的`PixelInput`仅链接Gameplay与Camera。`Pixel.System`单独链接System工具验证可复用边界，`Pixel.ModelService`验证协议适配/取消/容量/错误，`Pixel.ModuleBoundaries`检查System通用服务、Simulation、Gameplay与IO/Input的引用方向。旧模块设计图中的目录与世界所有权以此处及[世界表示约定](Docs/WorldRepresentation.md)为准。
 

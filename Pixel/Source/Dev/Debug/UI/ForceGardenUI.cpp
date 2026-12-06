@@ -1,5 +1,5 @@
 #include "ForceGardenUI.h"
-#include "Dev/Debug/Garden/ForceGardenProgram.h"
+#include "Runtime/Gameplay/Garden/ForceGardenProgram.h"
 #include "Dev/Debug/Garden/GardenAidProgram.h"
 #include "Runtime/Gameplay/WorldWill/WorldWill.h"
 #include "Runtime/Render/GamePresentation.h"
@@ -194,9 +194,17 @@ void DrawForceGardenUI(GameSession &session, const GamePresentation &presentatio
     if (!ImGui::CollapsingHeader("Force garden"))
         return;
     ImGui::TextWrapped("Observe the wild crystal, reproduce its force at the home bed, then sustain growth with a coal-powered emitter.");
-    if (ImGui::Button(session.IsPersistent() ? "Save and create force garden" : "Create force garden")) {
+    ImGui::TextWrapped(session.IsPersistent()
+        ? "Creating a garden saves the current world before replacing it."
+        : "Creating a garden replaces the current world. Its progress will be lost.");
+    if (ImGui::Button(session.IsPersistent() ? "Save and create force garden" : "Replace world with force garden")) {
         const auto result = session.Control(NativeCaller::Debug, api::CreateForceGarden{});
-        receipt = std::string("Create garden: ") + (result.Succeeded() ? "Applied. " : "Rejected. ") + result.Message;
+        if (result.Status == api::ControlStatus::Replaced)
+            receipt = "Force garden created.";
+        else if (result.Status == api::ControlStatus::Deferred)
+            receipt = "Creation deferred. " + result.Message;
+        else
+            receipt = "Could not create the force garden. " + result.Message;
     }
     const auto &published = presentation.PublishedGameplay();
     if (published && published->Garden) {
@@ -256,8 +264,6 @@ void DrawForceGardenUI(GameSession &session, const GamePresentation &presentatio
         }
         DrawWorldWillState(*published, worldWill, receipt);
         ImGui::TextWrapped("Leaving the active island freezes both beds and their sources. Clear running also disables the natural crystal; create a new garden to restart it.");
-    } else {
-        ImGui::TextDisabled("Create a garden to begin. The current world is saved first.");
     }
     if (!receipt.empty()) ImGui::TextWrapped("Last garden operation: %s", receipt.c_str());
 }

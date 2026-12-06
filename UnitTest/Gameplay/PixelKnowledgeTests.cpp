@@ -1,6 +1,6 @@
 #include "../Support/TestAccess.h"
 #include "Runtime/Gameplay/GameSession/GameSession.h"
-#include "Dev/Debug/Garden/ForceGarden.h"
+#include "Runtime/Gameplay/Garden/ForceGarden.h"
 #include "Runtime/Simulation/World/WorldCoordinates.h"
 #include <algorithm>
 #include <chrono>

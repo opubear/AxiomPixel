@@ -1,4 +1,5 @@
 #include "HandheldItem.h"
+#include "Runtime/Gameplay/Garden/ForceGardenProgram.h"
 #include "Runtime/Gameplay/GameSession/GameSession.h"
 #include "Runtime/Gameplay/FormulaBridge/DefaultProcess.h"
 #include <algorithm>
@@ -107,6 +108,32 @@ void GameSession::PickUpNearbyItems() {
         if (transfer != items::Result::Applied) throw std::logic_error("dropped item is missing from its inventory");
         it = DroppedItems.erase(it);
     }
+}
+
+ApplyProgramResult GameSession::CopyGardenFormula(uint64_t epoch, api::Cell source,
+                                                std::optional<items::ItemRef> held, uint64_t version) {
+    if (Worker && !Worker->IsCurrent())
+        return Worker->Invoke([&] { return CopyGardenFormula(epoch, source, held, version); });
+    if (epoch != Epoch) return {api::Reason::StaleEpoch, {}, "World changed"};
+    const auto reason = PrepareWorldMutation();
+    if (reason != api::Reason::None) return {reason, {}, api::ReasonName(reason)};
+    if (DeferredPublication || Simulation.HasPendingStep() || !PendingActions.empty())
+        return {api::Reason::NotReady, {}, "Wait for the pending action"};
+    const auto *item = held ? Inventory.FindInstance(PlayerBag, *held) : nullptr;
+    if (!item) return {api::Reason::InsufficientItems, {}, "Hold a wooden stick"};
+    if (item->FormulaVersion != version) return {api::Reason::StaleProgram, {}, "Stick changed"};
+    const auto player = Characters.PlayerSnapshot();
+    if (!Garden.Enabled || !Garden.CrystalEnabled || source != api::Cell{GardenCrystalX, Garden.SurfaceY - 4}
+        || !player || !Knowledge.HasObserved(player->Id.Value, source))
+        return {api::Reason::PreconditionFailed, {}, "Inspect the cyan crystal first"};
+    const auto distance = player->GetWorldPosition().RelativeCellsTo({source.X, source.Y});
+    if (std::hypot(distance[0], distance[1]) > 10 || !GameWorld.GetSimulationBounds().Contains({source.X, source.Y})
+        || !Formulas.HasCarrier(ProcessCarrierKind::NaturalSource, GardenCrystalSubject))
+        return {api::Reason::Blocked, {}, "Approach the active crystal"};
+    if (Inventory.SetFormula(Inventory.Reference(PlayerBag), *held, ForceGardenProgram()) != items::Result::Applied)
+        throw std::logic_error("owned stick could not receive the crystal formula");
+    CommitChange();
+    return {api::Reason::None, items::ItemProgram(*Inventory.FindInstance(PlayerBag, *held)), {}};
 }
 
 ApplyProgramResult GameSession::ApplyHeldProcess(NativeCaller caller, items::ItemRef item,

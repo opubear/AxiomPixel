@@ -1,7 +1,7 @@
-#include "GardenScenario.h"
+#include "GardenRules.h"
 #include "ForceGardenProgram.h"
 
-namespace pixel::debug {
+namespace pixel {
 static void StartGardenCrystal(World &world, FormulaBridge &formulas, const ForceGardenState &garden, std::vector<FormulaEffectRecord> &effects) {
     if (!garden.Enabled || !garden.CrystalEnabled
         || formulas.HasCarrier(ProcessCarrierKind::NaturalSource, GardenCrystalSubject)) return;
@@ -71,4 +71,4 @@ void StepForceGarden(World &world, FormulaBridge &formulas, ForceGardenState &ga
     if (SampleGarden(world, garden, GardenWildX, garden.WildGrowth).Condition == GardenCondition::Growing) ++garden.WildGrowth;
     if (SampleGarden(world, garden, GardenHomeX, garden.HomeGrowth).Condition == GardenCondition::Growing) ++garden.HomeGrowth;
 }
-} // namespace pixel::debug
+} // namespace pixel

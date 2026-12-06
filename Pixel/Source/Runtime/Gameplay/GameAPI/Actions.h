@@ -93,7 +93,7 @@ struct SetNextGenerator { GeneratorKind Kind; };
 struct SetNextSeed { uint64_t Seed; };
 struct SetWorldCalendar { WorldCalendarState State; };
 struct ClearRunning {};
-// Saves the current world, then creates a separate playable scene.
+// Replaces the current world. Persistent sessions save it first.
 struct CreateForceGarden {};
 using SessionControl = std::variant<SetPaused, StepSimulation, SaveWorld, ResetWorld, RetryStreaming,
                                     RecoverWorld, SetNextGenerator, SetNextSeed, ClearRunning, CreateForceGarden, SetWorldCalendar>;

@@ -416,7 +416,9 @@ api::ControlReceipt GameSession::Control(api::CallerSessionId caller, const api:
     const auto *state = FindCaller(caller);
     if (!state)
         return {api::ControlStatus::Rejected, api::Reason::CallerExpired, "CallerExpired"};
-    if (caller == WorldWillSession() || (!state->Debug && !std::holds_alternative<api::ResetWorld>(control)))
+    const bool playerControl = std::holds_alternative<api::ResetWorld>(control)
+        || std::holds_alternative<api::CreateForceGarden>(control);
+    if (caller == WorldWillSession() || (!state->Debug && !playerControl))
         return {api::ControlStatus::Rejected, api::Reason::PermissionDenied, "PermissionDenied"};
     auto result = std::visit([&](const auto &value) -> api::ControlReceipt {
         using T = std::decay_t<decltype(value)>;

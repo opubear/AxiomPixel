@@ -18,8 +18,13 @@ function(check_boundary name owner dependency include_text diagnostic)
         if(NOT result STREQUAL "0")
             message(FATAL_ERROR "${name}: permitted dependency rejected: ${output}${error}")
         endif()
-    elseif(result STREQUAL "0" OR NOT error MATCHES "${diagnostic}")
-        message(FATAL_ERROR "${name}: expected ${diagnostic}, got ${result}: ${output}${error}")
+    else()
+        string(FIND "${error}" "${owner}" source_position)
+        string(FIND "${error}" "${dependency}" dependency_position)
+        if(result STREQUAL "0" OR NOT error MATCHES "${diagnostic}"
+            OR source_position EQUAL -1 OR dependency_position EQUAL -1)
+            message(FATAL_ERROR "${name}: expected ${diagnostic} for ${owner} -> ${dependency}, got ${result}: ${output}${error}")
+        endif()
     endif()
 endfunction()
 
@@ -52,4 +57,20 @@ foreach(style IN ITEMS quoted angle)
 endforeach()
 check_boundary(relative "Runtime/Gameplay/Canary.cpp" "Runtime/Render/Canary.h"
     "#include \"../Render/Canary.h\"" "Gameplay depends on a runtime consumer")
+foreach(owner IN ITEMS Runtime/Gameplay/Actors Runtime/Render)
+    string(REPLACE "/" "_" fixture "${owner}")
+    check_boundary("${fixture}_dev" "${owner}/Canary.cpp" "Dev/Debug/UI/Canary.h"
+        "#include <Dev/Debug/UI/Canary.h>" "Runtime depends on dev implementation")
+    file(RELATIVE_PATH header "/${owner}" "/Dev/Debug/UI/Canary.h")
+    check_boundary("${fixture}_relative_dev" "${owner}/Canary.cpp" "Dev/Debug/UI/Canary.h"
+        "#include \"${header}\"" "Runtime depends on dev implementation")
+    check_boundary("${fixture}_profiler" "${owner}/Canary.cpp" "Dev/Debug/Performance/FrameProfiler.h"
+        "#include <Dev/Debug/Performance/FrameProfiler.h>" "")
+endforeach()
+check_boundary(application_debug_ui "Runtime/Gameplay/Application/PixelGame.h" "Dev/Debug/UI/PixelDebugUI.h"
+    "#include <Dev/Debug/UI/PixelDebugUI.h>" "")
+check_boundary(application_unrelated_dev "Runtime/Gameplay/Application/PixelGame.h" "Dev/Debug/Formula/Canary.h"
+    "#include <Dev/Debug/Formula/Canary.h>" "Runtime depends on dev implementation")
+check_boundary(garden "Runtime/Render/Canary.cpp" "Runtime/Gameplay/Garden/ForceGarden.h"
+    "#include <Runtime/Gameplay/Garden/ForceGarden.h>" "")
 message(STATUS "Module boundary positive/negative fixtures passed")

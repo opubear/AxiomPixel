@@ -1,4 +1,4 @@
-#include "Dev/Debug/Garden/GardenScenario.h"
+#include "Runtime/Gameplay/Garden/GardenRules.h"
 #include "GameSession.h"
 #include "Runtime/Gameplay/Persistence/SessionStore.h"
 #include "Runtime/Gameplay/Actors/FormulaComponent.h"
@@ -97,7 +97,13 @@ void GameSession::InitializeScene() {
         if (result != items::Result::Applied)
             throw std::logic_error("could not grant configured starting item: " + std::string(items::Definition(entry.Amount.Item).Name));
     }
-    if (CreateGardenOnReset) debug::InitializeForceGarden(GameWorld, Formulas, Garden, *GetPlayer());
+    if (CreateGardenOnReset) {
+        InitializeForceGarden(GameWorld, Formulas, Garden, *GetPlayer());
+        items::ItemRef stick;
+        if (Inventory.CreateStick(Inventory.Reference(GroundBag), DefaultPlayerProcess(), stick) != items::Result::Applied)
+            throw std::logic_error("could not place the garden trail stick");
+        DroppedItems.push_back({stick, WorldPosition::FromCells(502.5, double(Garden.SurfaceY) - .5)});
+    }
     const auto target = FormulaWorldAdapter::OffsetCells(GetPlayer()->GetWorldPosition(), {12, 0});
     if (!Characters.Spawn(ActorKind::TrainingDummy, target))
         throw std::logic_error("no capacity for the default training dummy");
@@ -352,7 +358,7 @@ void GameSession::TickSimulation(float duration, PlayerInput input) {
         std::vector<FormulaEffectRecord> effects(Formulas.LastEffects().begin(), Formulas.LastEffects().end());
         std::vector<api::DeviceChanged> changes;
         StepDevices(effects, changes);
-        debug::StepForceGarden(GameWorld, Formulas, Garden, effects);
+        StepForceGarden(GameWorld, Formulas, Garden, effects);
         ActivateRegionalPopulation();
         const auto previousCalendar = Calendar;
         Calendar.Advance();

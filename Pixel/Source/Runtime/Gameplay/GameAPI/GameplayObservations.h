@@ -1,6 +1,6 @@
 #pragma once
 #include "Actions.h"
-#include "Dev/Debug/Garden/ForceGarden.h"
+#include "Runtime/Gameplay/Garden/ForceGarden.h"
 #include "Runtime/Gameplay/Authority/AuthorityState.h"
 #include "WorldWillState.h"
 #include <string_view>
@@ -13,6 +13,7 @@ struct ItemStackObservation {
     uint32_t ItemId = 0, DefinitionVersion = 0, Quantity = 0, Reserved = 0;
     uint64_t InstanceId = 0;
     bool OwnedAtWorldStart = false; // This instance was already in the player's bag at spawn or load.
+    uint64_t FormulaVersion = 0;
 };
 struct InventoryObservation {
     uint64_t ContainerId = 0, Version = 0, OwnerActor = 0, DeviceId = 0;

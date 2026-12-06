@@ -4,7 +4,7 @@
 #include "HAL/Platform/PlatformInterface.h"
 #include "InputManager.h"
 #include "Runtime/Gameplay/Application/PixelGame.h"
-#include "Dev/Debug/Garden/ForceGardenProgram.h"
+#include "Runtime/Gameplay/Garden/ForceGardenProgram.h"
 #include "Dev/Debug/Formula/FormulaPresets.h"
 #include "Runtime/Gameplay/Items/HandheldItem.h"
 #include "Dev/Debug/LLM/FakeModel.h"
@@ -649,7 +649,10 @@ void RunPixelGardenUISmoke() {
     Draw(app, 2);
     auto &session = pixel->GetSession();
     const auto oldEpoch = session.CurrentCommit().WorldEpoch;
-    Click(app, ControlPoint(app, "Create force garden"));
+    const auto priorText = CaptureUiText(app);
+    RequireUiText(priorText.find("Its progress will be lost") != std::string::npos,
+                  "garden replacement did not disclose lost progress before clicking", priorText);
+    Click(app, ControlPoint(app, "Replace world with force garden"));
     const auto initial = *pixel->GetPresentation().PublishedGameplay();
     Require(initial.Garden && initial.Stamp.WorldEpoch != oldEpoch && initial.Garden->State.Enabled,
             "garden create UI did not replace the world and publish the scene");
@@ -659,7 +662,7 @@ void RunPixelGardenUISmoke() {
             initialText.find("Home bed (540,") != std::string::npos &&
             initialText.find("cells/s^2") != std::string::npos &&
             initialText.find("Needs rightward force") != std::string::npos &&
-            initialText.find("Create garden: Applied.") != std::string::npos,
+            initialText.find("Force garden created.") != std::string::npos,
             "garden UI omitted coordinates, measured units, condition or creation receipt", initialText);
     const auto globalProgram = session.GetFormulaRuntime().ActiveProcess().Identity();
     Require(!pixel->GetUI().HeldItem() && session.GetFormulaRuntime().ActiveProcess().Identity() == globalProgram,
@@ -727,7 +730,7 @@ void RunPixelGardenUISmoke() {
     SendKey(app, GLFW_KEY_F2, true); SendKey(app, GLFW_KEY_F2, false);
     // The powered reproduction starts in a fresh garden, so its progress cannot
     // be supplied by the earlier temporary player field.
-    Click(app, ControlPoint(app, "Create force garden"));
+    Click(app, ControlPoint(app, "Replace world with force garden"));
     Click(app, ControlPoint(app, "Mine build materials"));
     Click(app, ControlPoint(app, "Mine 16 coal"));
     const auto &world = session.GetWorld();
@@ -784,7 +787,7 @@ void RunPixelGardenAidUISmoke() {
     const auto observation = [&]() -> const pixel::api::GameplayObservation & {
         return *pixel->GetPresentation().PublishedGameplay();
     };
-    Click(app, ControlPoint(app, "Create force garden"));
+    Click(app, ControlPoint(app, "Replace world with force garden"));
     Click(app, ControlPoint(app, "Mine build materials"));
     Click(app, ControlPoint(app, "Build home emitter"));
     Click(app, ControlPoint(app, "Install home protection"));

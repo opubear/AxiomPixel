@@ -7,6 +7,7 @@ class Journal {
   public:
     void Reset();
     void Record(const api::DomainFact &fact);
+    bool HasObserved(uint64_t actor, api::Cell location) const;
     bool CanDiscover(uint64_t actor, api::Cell location) const;
     Snapshot Capture(const api::CommitStamp &stamp) const;
     SaveData Export() const { return Data; }

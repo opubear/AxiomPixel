@@ -79,6 +79,7 @@ class GameSession : public api::WorldWillHost {
     }
     ApplyProgramResult ApplyProcess(NativeCaller caller, const formula::process::ProgramArtifact &program);
     ApplyProgramResult ApplyHeldProcess(NativeCaller caller, items::ItemRef item, const formula::process::ProgramArtifact &program);
+    ApplyProgramResult CopyGardenFormula(uint64_t epoch, api::Cell source, std::optional<items::ItemRef> held, uint64_t version);
     api::ControlReceipt DropWoodenStick(NativeCaller caller);
     const std::vector<items::DroppedItem> &GetDroppedItems() const { return DroppedItems; }
     api::ControlReceipt StartProcessFixture(NativeCaller caller, const ProcessCarrier &carrier);

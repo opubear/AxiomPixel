@@ -1,4 +1,4 @@
-#include "Dev/Debug/Garden/GardenScenario.h"
+#include "Runtime/Gameplay/Garden/GardenRules.h"
 #include "GameSession.h"
 #include <algorithm>
 
@@ -29,7 +29,7 @@ api::InventoryObservation ObserveContainer(const items::Inventory &inventory, it
     }
     for (const auto &item : source.Instances) {
         const bool initiallyOwned = std::ranges::find(initialPlayerTools, item.Ref.Instance) != initialPlayerTools.end();
-        result.Stacks.push_back({uint32_t(item.Ref.Item), items::Definition(item.Ref.Item).Version, 1, 0, item.Ref.Instance, initiallyOwned});
+        result.Stacks.push_back({uint32_t(item.Ref.Item), items::Definition(item.Ref.Item).Version, 1, 0, item.Ref.Instance, initiallyOwned, item.FormulaVersion});
     }
     return result;
 }
@@ -53,8 +53,8 @@ void GameSession::PublishGameplayObservation() {
     result.AllowObservation = Authority.CapabilitiesGranted().Observe;
     result.AllowIntervention = Authority.CapabilitiesGranted().Intervene;
     if (Garden.Enabled)
-        result.Garden = ForceGardenObservation{Garden, debug::SampleGarden(GameWorld, Garden, GardenWildX, Garden.WildGrowth),
-                                                     debug::SampleGarden(GameWorld, Garden, GardenHomeX, Garden.HomeGrowth)};
+        result.Garden = ForceGardenObservation{Garden, SampleGarden(GameWorld, Garden, GardenWildX, Garden.WildGrowth),
+                                                     SampleGarden(GameWorld, Garden, GardenHomeX, Garden.HomeGrowth)};
     if (const auto player = Characters.PlayerSnapshot())
         result.Inventories.push_back(ObserveContainer(Inventory, PlayerBag, player->Id.Value, 0,
             ActionPosition(player->GetWorldPosition()), InitialPlayerTools));

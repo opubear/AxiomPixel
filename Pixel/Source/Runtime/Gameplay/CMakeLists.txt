@@ -14,6 +14,7 @@ target_link_libraries(PixelFormulaBridge PUBLIC PixelWorld PixelItems PixelActor
     PixelFormulaProcess PixelObservationValues PixelSerialization)
 
 add_library(PixelGameplay STATIC
+    Garden/ForceGarden.cpp
     Items/ItemActions.cpp
     Ecology/RegionalPopulation.cpp
     GameSession/GameSession.cpp GameSession/LaunchSettings.cpp GameSession/MonsterSpawning.cpp GameSession/SessionSimulation.cpp CommittedWorldView.cpp GameSession/SessionPublication.cpp Actions/GameActions.cpp
@@ -23,7 +24,7 @@ add_library(PixelGameplay STATIC
     Observation/ObservationProjector.cpp
     Persistence/SessionStore.cpp Persistence/GameplaySaveData.cpp
     Persistence/KnowledgeCodec.cpp Persistence/WorldWillCodec.cpp)
-target_link_libraries(PixelGameplay PUBLIC PixelActors PixelFormulaBridge PixelGarden PixelIO Threads::Threads)
+target_link_libraries(PixelGameplay PUBLIC PixelActors PixelFormulaBridge PixelIO Threads::Threads)
 
 add_subdirectory(UI)
 add_subdirectory(Camera)
