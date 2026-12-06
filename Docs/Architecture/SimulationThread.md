@@ -81,3 +81,39 @@ ctest --test-dir build-parallel-tsan \
 CPU 全量 **121/121** 通过，ThreadSanitizer 相关专项 **8/8** 通过且未报告数据竞争；主代理运行 `cmake --build build --target Pixel -j2`，运行时重新编译通过。此轮未重新运行原生 GPU/UI smoke，也未执行 TSan 全套。日志位于 `/private/tmp/pixel-review-fixes-{build-cpu,ctest-cpu,build-tsan,ctest-tsan,runtime-build}.log`。
 
 Astra / ultra 随后复核上述修复及验证证据，确认两项 P2 均已闭合，未发现新增可操作缺陷；复核包含暂停、超时、撤权与恢复权限、帧末保存、关闭、epoch 生命周期、知识容量及模块依赖。
+
+## 2026-12-06 三线程 Release 采样
+
+Pixel 基线 `9b369d5` 上的本轮工作区、引擎 `5057a89`，Apple M5 / macOS 27.2.1 / MoltenVK，1600×1200，FIFO、3 个交换链图像，限 60 FPS。以下为固定种子 1202、Natural v3、1 GiB 世界预算、30 帧预热后的 120 个完整帧。空闲用暂停的默认 1024 格活动窗口，探索在 1024 格窗口中持续向右移动，较重场景用同样的移动输入和 1536 格窗口。
+
+| 指标，毫秒 P50/P95 | 暂停空闲 | 探索 | 较大窗口探索 |
+|---|---|---|---|
+| 整帧 | 16.664 / 22.950 | 16.642 / 20.068 | 16.615 / 21.632 |
+| 单次模拟派发至 worker 开始 | 0.036 / 2.471 | 0.038 / 1.797 | 0.042 / 1.813 |
+| 单次模拟 worker 执行 | 0.039 / 0.225 | 0.153 / 0.696 | 0.267 / 0.779 |
+| 主线程绘制结束至 game join 返回 | 0.006 / 4.615 | 0.448 / 5.341 | 0.697 / 4.239 |
+| 游戏线程完成预测至 simulation join 返回 | 0.076 / 3.647 | 0.528 / 3.547 | 0.615 / 2.958 |
+| 主线程同步模拟调用总时长／帧 | 0.407 / 7.895 | 0.514 / 5.604 | 0.750 / 7.235 |
+
+每帧 trace 均有 1 次主线程派发至游戏、3 次主线程同步派发至模拟、1 次游戏派发至模拟。主线程三次调用分别用于帧首构式预算重置、可见范围快照更新及呈现容量预留后的同步。以上计数表示实际执行的跨线程工作项。没有采集操作系统调度器的抢占计数。派发到执行的区间含唤醒与 trace 事件写入；join 的区间含返回开销，整帧含限帧与呈现。不同线程的区间相互覆盖。每个 trace 事件会刷盘，尤其单次短作业的耗时受探针影响。
+
+在 Pixel 目录运行，以下为探索场景，另两组分别改 `PIXEL_PROFILE_SCENARIO=paused` 或 `PIXEL_SIMULATION_WINDOW=1536`，并使用独立输出路径。通过 `--PerfTest` 选择的 `explore` 场景沿生产角色输入持续向右行走。
+
+```sh
+PIXEL_WORLD_SEED=1202 PIXEL_WORLD_GENERATOR=natural PIXEL_WORLD_BUDGET_MIB=1024 \
+PIXEL_SIMULATION_WINDOW=1024 PIXEL_PROFILE_SCENARIO=explore PIXEL_PROFILE_FRAMES=120 \
+PIXEL_PROFILE_WARMUP=30 PIXEL_PROFILE_CSV=/tmp/pixel-explore.csv \
+PIXEL_PROFILE_TRACE=/tmp/pixel-explore.trace.json ../build-release/bin/Release/Pixel --PerfTest --max-fps 60
+```
+
+用 Perfetto 打开解压后的 trace 可查看 main、game 与 simulation 时间线。从仓库根执行 `python3 Docs/Architecture/ArchitectureReviewEvidence/frame_wait.py Docs/Architecture/ArchitectureReviewEvidence/*.trace.json.gz` 可按已记录的纳秒事件重新计算表中数据。[空闲样本](ArchitectureReviewEvidence/idle.trace.json.gz) · [探索样本](ArchitectureReviewEvidence/explore.trace.json.gz) · [较大窗口样本](ArchitectureReviewEvidence/heavy.trace.json.gz)
+
+一次实验在已 join 的帧首检查 Accepted、Rejected 和 WindCallsThisFrame；三者均为零时省略对应的模拟派发，非零时沿现行 worker 路径重置。三种场景的作业数均由每帧 5 次降为 4 次。首轮按原实现→候选运行的整帧 P95 从 22.950、20.068、21.632 ms 降至 17.834、16.971、17.602 ms，但同期的派发唤醒延迟也大幅波动。独占窗口后用候选→原实现反向复测，排除该次序的干扰。
+
+| 独占反向次序，同配置 | 原实现整帧 P50/P95 ms | 候选整帧 P50/P95 ms | 原实现／候选主→模拟总时长 P50 ms |
+|---|---|---|---|
+| 空闲 | 16.670 / 17.384 | 16.651 / 17.468 | 0.623 / 0.693 |
+| 探索 | 16.716 / 17.493 | 16.657 / 17.312 | 0.807 / 0.257 |
+| 较大窗口 | 16.666 / 17.592 | 16.665 / 17.483 | 0.737 / 0.314 |
+
+空闲场景 P95 的变化反向，整帧中位数始终受 60 FPS 上限约束。保留原调度与帧首无条件重置，保留 trace 探针及可复现探索输入。未将读取活动提交、角色预测或世界存储移到未同步时段。归档中 `candidate1-` 是首轮候选，`candidate2-` 与 `baseline2-` 是独占反向复测。[全部原始 trace 与计算脚本](ArchitectureReviewEvidence)

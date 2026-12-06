@@ -12,7 +12,7 @@ std::string GameProfiler::ConfigureFromEnvironment(bool perfTest) {
     Options = axiom::diagnostics::EnvironmentOptions("PIXEL_PROFILE_", Options);
     if (const auto *scenario = std::getenv("PIXEL_PROFILE_SCENARIO"))
         Scenario = scenario;
-    if (Scenario != "default" && Scenario != "no-wind-visual" && Scenario != "paused" && Scenario != "paused-no-wind-visual" && Scenario != "field")
+    if (Scenario != "default" && Scenario != "no-wind-visual" && Scenario != "paused" && Scenario != "paused-no-wind-visual" && Scenario != "field" && Scenario != "explore")
         throw std::invalid_argument("unknown PIXEL_PROFILE_SCENARIO");
     return Scenario;
 }

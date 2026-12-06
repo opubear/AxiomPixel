@@ -16,3 +16,5 @@ target_link_libraries(PixelForceGardenBenchmark PRIVATE PixelGameplay)
 
 add_executable(PixelWorldBufferBenchmark EXCLUDE_FROM_ALL PixelWorldBufferBenchmark.cpp)
 target_link_libraries(PixelWorldBufferBenchmark PRIVATE PixelPresentation)
+add_executable(PixelActorBenchmark EXCLUDE_FROM_ALL PixelActorBenchmark.cpp)
+target_link_libraries(PixelActorBenchmark PRIVATE PixelActors)

@@ -31,9 +31,9 @@ cmake --build build-runtime --target Pixel -j4
 | `PIXEL_PROFILE_WARMUP` | `30` | 自动捕获前丢弃 0～10000 帧；第一帧没有启动间隔，正式比较建议至少预热 1 帧 |
 | `PIXEL_PROFILE_CSV` | `pixel-performance.csv` | 输出路径，父目录必须存在；汇总保存到同路径加 `.summary.txt`，已有同名文件会覆盖 |
 | `PIXEL_PROFILE_TRACE` | CSV 路径扩展名替换为 `.trace.json` | 独立事件文件；不经过日志系统，不可与 CSV 或汇总路径相同 |
-| `PIXEL_PROFILE_SCENARIO` | `default` | `default`、`no-wind-visual`、`paused`、`paused-no-wind-visual`、`field` |
+| `PIXEL_PROFILE_SCENARIO` | `default` | `default`、`no-wind-visual`、`paused`、`paused-no-wind-visual`、`field`、`explore`（持续向右行走） |
 
-当前新建场景默认运行；`paused`、`paused-no-wind-visual` 主动暂停，其余场景保留运行态。场景标签只说明启动设置；采集中途手动修改状态会影响结果。旧默认暂停或旧世界实现的数据不能直接作为当前基线。
+当前新建场景默认运行；`paused`、`paused-no-wind-visual` 主动暂停，其余场景保留运行态。场景标签只说明启动设置；采集中途手动修改状态会影响结果。固定种子三线程测量与复测方法见[帧末等待实验](../../../../../Docs/Architecture/SimulationThread.md#2026-12-06-三线程-release-采样)。旧默认暂停或旧世界实现的数据不能直接作为当前基线。
 
 对照场景只设置启动时的模拟暂停、风效开关或 F1 视图，使用同一个生产游戏主循环。`no-wind-visual` 保留风物理，`paused` 保留快照/风效。捕获时不手动改配置或操作窗口；最小化、遮挡、其他程序负载均可能影响 wall time。自动模式禁用面板中的采样开关，正常环境设置仍可操作。CSV 每行一帧，保存每阶段的 inclusive/self ms、调用次数和原始计数；汇总保存构建类型与启动场景。
 

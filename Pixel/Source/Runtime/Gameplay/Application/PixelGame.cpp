@@ -146,7 +146,8 @@ void PixelGame::Tick(float duration) {
     PIXEL_PROFILE_SCOPE(GameTick);
     if (!std::isfinite(duration) || duration <= 0)
         return;
-    const auto input = Input.ConsumePlayerInput();
+    auto input = Input.ConsumePlayerInput();
+    if (Performance.WalkForCapture()) input.Horizontal = 1;
     const bool paused = Session.IsPaused();
     PlayerFrame = Session.CapturePlayerPresentation();
     Session.RunFrame(duration, input, [&] {

@@ -34,7 +34,15 @@ class SimulationWorker {
         Trace = axiom::diagnostics::TraceWriter::Current();
         Profile = profile;
         try {
-            Pipeline.Run(0, game);
+            if (Trace) {
+                AXIOM_PERFORMANCE_SCOPE("simulation.dispatch");
+                Pipeline.Run(0, [&] {
+                    AXIOM_PERFORMANCE_SCOPE("simulation.caller_work");
+                    game();
+                });
+            } else {
+                Pipeline.Run(0, game);
+            }
         } catch (...) {
             Job = {};
             throw;
@@ -50,6 +58,7 @@ class SimulationWorker {
   private:
     void Execute() {
         axiom::diagnostics::TraceThreadScope trace(Trace, 3, "Simulation");
+        AXIOM_PERFORMANCE_SCOPE("simulation.worker_job");
         if (!Profile) { Job(); return; }
         Metrics.BeginParallelWork();
         try {

@@ -8,6 +8,7 @@ class GameProfiler {
     std::string ConfigureFromEnvironment(bool perfTest);
     void Attach(axiom::diagnostics::CaptureSession &session);
 
+    bool WalkForCapture() const { return Scenario == "explore"; }
     bool IsCollecting() const { return Session && Session->ShouldSampleMemory(); }
 
     void SetMemoryUsage(const MemorySnapshot &memory);
