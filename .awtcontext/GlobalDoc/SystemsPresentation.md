@@ -30,6 +30,7 @@
 
 - Pixel 默认使用引擎的光栅配置。渲染策略可在初始化后查询所选 GPU、录制队列及格式用途，按设备实际启用的特性选择绘制路径。启动请求无法满足时，诊断按 GPU 列出缺少的能力。[引擎设备能力与协商](../../Axiom/.awtcontext/GlobalDoc/Architecture.md#渲染设备能力与协商)
 - Pixel 的离屏 Pass 使用引擎默认的不透明黑色清屏。需要在同一附件上叠画时，渲染策略可按 Pass 指定保留已有像素或清为指定颜色。[引擎离屏颜色附件合同](../../Axiom/.awtcontext/GlobalDoc/Architecture.md#离屏颜色附件)
+- Pixel 用带初始数据的顶点和索引缓冲绘制全屏网格。材质图集在首次采样前完成上传，缺少背景图时，世界 Pass 的背景描述符复用已上传的材质图集。[几何初始化](../../Pixel/Source/Runtime/Render/PixelRender.cpp) · [图集上传与绑定](../../Pixel/Source/Runtime/Render/Passes/UploadPass.cpp)
 - Pixel 的世界、角色和后处理 Pass 沿用单顶点流和从偏移零写入的片元常量。需要切换混合、剔除、深度或按阶段使用常量时，渲染策略可通过公开 RHI 创建与目标兼容的管线，并将已录入命令的管线保留到 GPU 使用结束。[引擎光栅管线合同](../../Axiom/.awtcontext/GlobalDoc/Architecture.md#光栅管线状态与阶段常量)
 - 引擎已开放多组资源绑定、实例顶点输入、深度和多颜色离屏目标、MSAA 解析以及同帧 Compute 写图后采样。Pixel 的游戏渲染策略仍持有自身的 Pass、shader 和帧槽资源。[引擎公开 RHI 合同](../../Axiom/.awtcontext/GlobalDoc/Architecture.md#反射描述符与帧槽资源)
 - 交换链重建后，引擎按 Render 域名字 `RHI.PresentationChanged` 通知 Render 与 ImGui，Pixel 渲染策略随回调更新尺寸相关资源。[引擎事件订阅合同](../../Axiom/Source/Core/Events/README.md)
