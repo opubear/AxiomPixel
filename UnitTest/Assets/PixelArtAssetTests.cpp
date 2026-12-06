@@ -100,8 +100,14 @@ void CacheAndValidation() {
     reject([](auto &j) { j["Background"]["Layers"][0]["Path"] = "invalid.png"; });
     Reject([&] { store.LoadBackground("../ArtAssets.json"); });
 
-    replacements["retry.json"] = "{";
-    Reject([&] { store.LoadBackground("retry.json"); });
+    auto broken = json;
+    broken["Background"]["Layers"][0]["Path"] = "invalid.png";
+    replacements["retry.json"] = broken.dump();
+    std::string diagnostic;
+    try { store.LoadBackground("retry.json"); }
+    catch (const std::runtime_error &error) { diagnostic = error.what(); }
+    Check(diagnostic.find("retry.json") != std::string::npos && diagnostic.find("invalid.png") != std::string::npos
+        && diagnostic.find("Restore") != std::string::npos, "content diagnostic lacks affected files or recovery action");
     replacements["retry.json"] = json.dump();
     Check(store.LoadBackground("retry.json")->Layers[0].Image == assets->Layers[0].Image, "failed load poisoned cache");
 }

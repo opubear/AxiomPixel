@@ -24,6 +24,11 @@ constexpr uint32_t MaximumRepeatCells = 1u << 24;
 constexpr uint32_t MaximumTerrainLayers = 1024;
 constexpr uint32_t MaximumTerrainCellsPerTile = 4096;
 
+std::runtime_error ArtLoadError(const std::string &manifest, const std::exception &cause) {
+    return std::runtime_error("Cannot load art manifest " + manifest + ": " + cause.what()
+        + ". Restore the affected Content files and launch the game again.");
+}
+
 void ValidateBackgroundLayout(float heightFraction, size_t layerCount) {
     if (!std::isfinite(heightFraction) || heightFraction < .25f || heightFraction > 2)
         throw std::invalid_argument("Background.HeightFraction must be in [0.25, 2]");
@@ -199,7 +204,8 @@ std::shared_ptr<const BackgroundAssets> ArtAssetStore::LoadBackground(std::strin
         Backgrounds.emplace(key, background);
         return background;
     } catch (const std::exception &error) {
-        throw std::runtime_error("art manifest " + key + ": " + error.what());
+        Manifests.erase(key);
+        throw ArtLoadError(key, error);
     }
 }
 
@@ -234,7 +240,8 @@ std::shared_ptr<const TerrainAssets> ArtAssetStore::LoadTerrain(std::string_view
         Terrains.emplace(key, terrain);
         return terrain;
     } catch (const std::exception &error) {
-        throw std::runtime_error("art manifest " + key + ": " + error.what());
+        Manifests.erase(key);
+        throw ArtLoadError(key, error);
     }
 }
 void ValidateCharacterAssets(const CharacterAssets &assets) {
@@ -294,8 +301,8 @@ std::shared_ptr<const CharacterAssets> ArtAssetStore::LoadCharacter(std::string_
         Characters.emplace(key, character);
         return character;
     } catch (const std::exception &error) {
-        Manifests.erase(key); // A corrected character configuration can be retried.
-        throw std::runtime_error("art manifest " + key + ": " + error.what());
+        Manifests.erase(key);
+        throw ArtLoadError(key, error);
     }
 }
 std::shared_ptr<const MonsterAssets> ArtAssetStore::LoadMonsters(std::string_view manifest) {
@@ -361,7 +368,7 @@ std::shared_ptr<const MonsterAssets> ArtAssetStore::LoadMonsters(std::string_vie
         return assets;
     } catch (const std::exception &error) {
         Manifests.erase(key);
-        throw std::runtime_error("art manifest " + key + ": " + error.what());
+        throw ArtLoadError(key, error);
     }
 }
 } // namespace pixel
