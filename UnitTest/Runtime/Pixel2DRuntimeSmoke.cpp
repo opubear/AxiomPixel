@@ -1304,41 +1304,51 @@ void BasicWorldGameplay() {
         const auto token = Draw(app);
         engine.GetRHI()->WaitIdle();
         CheckPublishedRegion(policy->PublishedFrame(), expectedCells);
-        VerifyPublishedColor({expectedCells, input->GetView(), input->GetPresentation().Post}, policy->PublishedFrame(), policy->WorldColor(token.Slot), pixel::GamePresentation::MakeTextures());
-        VerifyPublishedColor({expectedCells, input->GetView(), input->GetPresentation().Post, GridDisplayMode::Materials, ExpectedCharacter(*input)}, policy->PublishedFrame(),
-                             policy->SceneColor(token.Slot), pixel::GamePresentation::MakeTextures(), true);
+        try {
+            VerifyPublishedColor({expectedCells, input->GetView(), input->GetPresentation().Post}, policy->PublishedFrame(), policy->WorldColor(token.Slot), pixel::GamePresentation::MakeTextures());
+            VerifyPublishedColor({expectedCells, input->GetView(), input->GetPresentation().Post, GridDisplayMode::Materials, ExpectedCharacter(*input)}, policy->PublishedFrame(),
+                                 policy->SceneColor(token.Slot), pixel::GamePresentation::MakeTextures(), true);
+        } catch (const std::runtime_error &error) {
+            throw std::runtime_error("basic world readback frame " + std::to_string(gameplayFrame) + " " + error.what());
+        }
     };
     verify(); // GPU readback includes the two solid-colour character rectangles.
     // Reproduce a queued click sampled before a resize: FrameBegin has already
     // refreshed the current viewport, but this event retains its own dimensions.
+    auto &session = input->GetSession();
     int currentWidth, currentHeight;
     engine.GetPlatform()->GetFramebufferSize(currentWidth, currentHeight);
+    constexpr pixel::api::Cell targetCell{512, 507};
     for (int delta : {-320, 320}) {
         MousePointerState pointer;
         pointer.FramebufferSize = {currentWidth + delta, currentHeight + delta};
         pointer.WindowSize = {pointer.FramebufferSize[0] / 2, pointer.FramebufferSize[1] / 2};
         const auto centre = input->GetCamera().GetWorldPosition().RelativeCellsTo({});
         const auto scale = input->GetView().CellSizePixels;
-        const std::array<double, 2> target{512.5, 507.5};
+        const std::array<double, 2> target{targetCell.X + .5, targetCell.Y + .5};
         for (size_t axis = 0; axis < 2; ++axis) {
             const double oldOrigin = std::round(centre[axis] * scale[axis] - pointer.FramebufferSize[axis] / 2.0);
             pointer.Position[axis] = (target[axis] * scale[axis] - oldOrigin) * pointer.WindowSize[axis] / pointer.FramebufferSize[axis];
         }
-        input->OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, int(Mod::MOD_SHIFT), pointer);
-        const auto placed = *input->GetSession().LastAction(pixel::NativeCaller::Input);
-        Require(placed.Queued() && world.GetCell(512, 507).Type == pixel::CellTypes::Empty,
-                "queued click changed terrain before simulation");
-        input->OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_RIGHT, ButtonAction::ACTION_PRESS, int(Mod::MOD_SHIFT), pointer);
-        pixel::testing::SessionAccess::FinishQueuedChanges(input->GetSession());
-        const auto committed = input->GetSession().FindAction(placed.Key);
-        const auto *removed = input->GetSession().LastAction(pixel::NativeCaller::Input);
-        Require(committed && committed->Applied() && removed && removed->Applied()
-                    && std::get<pixel::api::MaterialResult>(committed->Result).Target == pixel::api::Cell{512, 507}
-                    && std::get<pixel::api::MaterialResult>(removed->Result).Target == pixel::api::Cell{512, 507},
+        const auto usingCurrentView = PickGridCell(input->GetView(), pointer.Position, pointer.WindowSize, pointer.FramebufferSize);
+        Require(usingCurrentView && *usingCurrentView != std::array{targetCell.X, targetCell.Y},
+                "resize fixture must distinguish current and event viewports");
+        Require(world.PlaceDirt(targetCell.X, targetCell.Y), "could not seed dirt at the event viewport target");
+        input->OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_RIGHT, ButtonAction::ACTION_PRESS, 0, pointer);
+        const auto *queued = session.LastAction(pixel::NativeCaller::Input);
+        Require(queued && queued->Queued() && world.GetCell(targetCell.X, targetCell.Y).Type == pixel::CellTypes::Dirt,
+                "queued mining changed terrain before simulation");
+        const auto removalKey = queued->Key;
+        pixel::testing::SessionAccess::FinishQueuedChanges(session);
+        const auto removed = session.FindAction(removalKey);
+        Require(removed && removed->Applied() && std::get<pixel::api::MaterialResult>(removed->Result).Target == targetCell,
                 "queued click used current viewport instead of event viewport after resize");
-        Require(world.GetCell(512, 507).Type == pixel::CellTypes::Empty, "queued removal after resize missed original cell");
+        Require(world.GetCell(targetCell.X, targetCell.Y).Type == pixel::CellTypes::Empty,
+                "queued removal after resize missed original cell");
         pointer.FramebufferSize = {-1, 0};
-        input->OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, int(Mod::MOD_SHIFT), pointer);
+        input->OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_RIGHT, ButtonAction::ACTION_PRESS, 0, pointer);
+        Require(session.LastAction(pixel::NativeCaller::Input)->Key == removalKey,
+                "invalid framebuffer dimensions queued a mining action");
     }
     verify(); // No accidental edits at the displaced coordinates.
 
@@ -1510,28 +1520,40 @@ void BasicWorldGameplay() {
         pixel::testing::SessionAccess::FinishQueuedChanges(input->GetSession());
     };
     // Multiple clicks and later cursor motion may arrive in one PollEvents batch.
-    queueClick(512, 511, GLFW_MOUSE_BUTTON_LEFT);
-    queueClick(516, 511, GLFW_MOUSE_BUTTON_LEFT);
-    moveCursorToCell(520, 508);
-    engine.GetInput()->Dispatch();
-    pixel::testing::SessionAccess::FinishQueuedChanges(input->GetSession());
-    Require(world.GetCell(512, 511).Type == pixel::CellTypes::Dirt && world.GetCell(516, 511).Type == pixel::CellTypes::Dirt
-                && world.GetCell(520, 508).Type == pixel::CellTypes::Empty,
-            "batched clicks used the later cursor position");
-    expectedCells[511 * Grid2D::Width + 512] = expectedCells[511 * Grid2D::Width + 516] = 1;
+    Require(world.PlaceDirt(512, 511) && world.PlaceDirt(516, 511) && world.PlaceDirt(520, 511),
+            "could not seed the two batched mining targets and the later cursor target");
+    expectedCells[511 * Grid2D::Width + 512] = expectedCells[511 * Grid2D::Width + 516] = expectedCells[511 * Grid2D::Width + 520] = 1;
     verify();
     queueClick(512, 511, GLFW_MOUSE_BUTTON_RIGHT);
     queueClick(516, 511, GLFW_MOUSE_BUTTON_RIGHT);
-    moveCursorToCell(520, 508);
+    moveCursorToCell(520, 511);
     engine.GetInput()->Dispatch();
     pixel::testing::SessionAccess::FinishQueuedChanges(input->GetSession());
-    Require(world.GetCell(512, 511).Type == pixel::CellTypes::Empty && world.GetCell(516, 511).Type == pixel::CellTypes::Empty,
+    Require(world.GetCell(512, 511).Type == pixel::CellTypes::Empty && world.GetCell(516, 511).Type == pixel::CellTypes::Empty
+                && world.GetCell(520, 511).Type == pixel::CellTypes::Dirt,
             "batched removals used the later cursor position");
     expectedCells[511 * Grid2D::Width + 512] = expectedCells[511 * Grid2D::Width + 516] = 0;
     verify();
+    Require(world.RemoveDirt(520, 511), "the later cursor target did not survive the input batch");
+    expectedCells[511 * Grid2D::Width + 520] = 0;
+    // The scene-only render policy has no inventory publisher. Project the
+    // same committed snapshot that production inventory rendering would use.
+    const auto &gameplay = input->GetPresentation().PublishedGameplay();
+    Require(gameplay.has_value(), "the block placement fixture is missing its committed gameplay snapshot");
+    input->GetUI().Publish(&*gameplay, session.PlayerInventory(), nullptr);
+    // Left click with a block places it beside the player on the aimed side.
+    input->OnKeyEvent(Key::KEY_1, 0, ButtonAction::ACTION_PRESS, Mod{});
+    Require(input->GetUI().HeldItem() == pixel::items::ItemRef{pixel::items::ItemId::Soil},
+            "the block placement fixture must hold published soil");
+    pixel::testing::SessionAccess::SetPlayerPosition(session, pixel::WorldPosition::FromCells(513, 506));
     clickCell(512, 508, GLFW_MOUSE_BUTTON_LEFT);
+    const auto *placement = session.LastAction(pixel::NativeCaller::Input);
+    Require(placement && placement->Applied()
+                && std::get<pixel::api::MaterialResult>(placement->Result).Target == pixel::api::Cell{512, 508},
+            "left click did not place the held soil beside the player");
     Require(world.GetCell(512, 509).Type == pixel::CellTypes::Dirt && world.GetCell(512, 507).Type == pixel::CellTypes::Empty,
-            "queued placement was not simulated before presentation");
+            "queued held block did not fall one cell before presentation");
+    pixel::testing::SessionAccess::SetPlayerPosition(session, pixel::WorldPosition::FromCells(530, 508));
     expectedCells[509 * Grid2D::Width + 512] = 1;
     verify();
     for (int i = 0; i < 5; ++i)
@@ -1558,10 +1580,14 @@ void BasicWorldGameplay() {
         view.OriginPixels[1] -= 16;
         input->SetView(view);
     }
-    clickCell(514, 511, GLFW_MOUSE_BUTTON_LEFT);
+    Require(world.PlaceDirt(514, 511), "could not seed the zoomed mining target");
     expectedCells[511 * Grid2D::Width + 514] = 1;
     verify();
     clickCell(514, 511, GLFW_MOUSE_BUTTON_RIGHT);
+    const auto *zoomedMining = session.LastAction(pixel::NativeCaller::Input);
+    Require(zoomedMining && zoomedMining->Applied()
+                && std::get<pixel::api::MaterialResult>(zoomedMining->Result).Target == pixel::api::Cell{514, 511},
+            "native click after zoom and pan missed the mining target");
     expectedCells[511 * Grid2D::Width + 514] = 0;
     verify();
     world.FillForceDirection({0, 0});
@@ -1589,7 +1615,8 @@ void BasicWorldGameplay() {
     world.SetForceDirection(512, 508, {1, 0});
     world.SetForceDirection(513, 508, {0, -1});
     world.SetForceDirection(513, 507, {0, 0});
-    clickCell(512, 508, GLFW_MOUSE_BUTTON_LEFT);
+    Require(world.PlaceDirt(512, 508), "could not seed the force-field path");
+    input->Tick(1.f / 60);
     expectedCells[508 * Grid2D::Width + 513] = 1;
     verify();
     input->Tick(1.f / 60);
