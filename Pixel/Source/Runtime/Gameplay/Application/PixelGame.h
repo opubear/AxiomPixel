@@ -69,6 +69,7 @@ class PixelGame final : public IGameInterface {
     }
 
   private:
+    MousePointerState CaptureMousePointer() const;
     pixel::GameSession Session;
     pixel::llm::ViewService ObservationViews{Session};
     std::unique_ptr<pixel::llm::LLM> Model;

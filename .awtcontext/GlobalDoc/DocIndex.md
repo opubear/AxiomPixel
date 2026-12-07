@@ -17,7 +17,7 @@
 | 系统·角色｜角色、怪物与战斗 | `context:GlobalDoc/SystemsActors.md` | 现行：玩家与Actor、八类怪物、命中死亡复活、地区休眠及成长缺口 | |
 | 系统·角色｜Actors身份与地形边界 | `context:GlobalDoc/Actors.md` | 现行：Actor 身份、组件与生命周期，木棍和角色状态恢复及 Release 查找基线 | |
 | 系统·角色｜怪物内容与运行时 | `workspace:Docs/Monsters.md` | 现行：怪物生命周期、Gameplay v7 兼容、局部精灵混合、帧槽资源及 0–24 只怪物计时 | |
-| 系统·构式物品｜构式、资源与背包 | `context:GlobalDoc/SystemsFormulaItems.md` | 现行：初始物品、拾取木棍、从已观察晶体复制与施放构式、火把与库存 | |
+| 系统·构式物品｜构式、资源与背包 | `context:GlobalDoc/SystemsFormulaItems.md` | 现行：初始物品、拾取木棍、晶体构式复制与施放、左键长按、火把与库存 | |
 | 系统·构式物品｜构式系统（Formula System） | `workspace:Docs/GameDesign/FormulaSystem.md` | 现行：函数组合与世界绑定设计；formula/2已实现范围和后续能力边界 | 当前设计入口；formula/2已实现，process/1兼容 |
 | 系统·构式物品｜独立构式语言使用说明 | `workspace:Pixel/Source/Runtime/System/Formula/README.md` | 现行：System下独立DSL语法、CLI示例和构建测试入口；游戏通过Gameplay适配层接入 | 独立CLI与游戏适配并存 |
 | 系统·构式物品｜构式过程语言v1与有界运行时 | `context:GlobalDoc/FormulaProcessRuntime.md` | 兼容：process/1编译与有界执行基础；当前formula/2差异见FormulaComposition | |
@@ -44,14 +44,14 @@
 | 系统·世界意志｜模型接口与祈祷交互 | `context:GlobalDoc/ModelServiceIntegration.md` | 现行：祈祷受理与动作终态、历史 Ready 恢复、模型注入与离线运行 | |
 | 系统·世界意志｜LLM抽象与随机PseudoLLM | `context:GlobalDoc/LLMAndPseudoLLM.md` | 现行：独立模型生命周期、共用决策API、随机函数组合兜底及验证边界 | |
 | 系统·世界意志｜BehaviorDSL必要性与有限决策图实验 | `workspace:Docs/Architecture/BehaviorDecisionExperiment.md` | 现行：M6.1同场景表达、诊断和成本对照；暂缓持久DSL的依据与重启门槛 | |
-| 系统·呈现｜画面、交互与内容资产 | `context:GlobalDoc/SystemsPresentation.md` | 现行：光照与怪物合成、原生画布、启动语言与诊断显示、开采音效探查 | |
-| 系统·呈现｜游戏美术清单与资源缓存 | `workspace:Docs/ArtAssetIntegration.md` | 现行：人物朝左原图、运动朝向与锚点镜像；Content清单、共享缓存、GPU上传与验证 | |
+| 系统·呈现｜画面、交互与内容资产 | `context:GlobalDoc/SystemsPresentation.md` | 现行：光照与怪物合成、原生画布与启动语言、左键长按与输入捕获、诊断与音效探查 | |
+| 系统·呈现｜游戏美术清单与资源缓存 | `workspace:Docs/ArtAssetIntegration.md` | 现行：人物朝向与锚点镜像、Content 清单、共享缓存与 GPU 上传、运行时资源恢复 | |
 | 工程｜分块、四叉树与流式世界 | `workspace:Docs/WorldRepresentation.md` | 现行：分块与流式预算、七种风场与只读诊断、呈现帧预约结算及释放 | |
-| 工程｜统一游戏动作与会话控制入口 | `workspace:Docs/Architecture/GameActions.md` | 现行：手持使用与放置、队列权限、完整窗口风策略动作、暂停与持久会话边界 | |
+| 工程｜统一游戏动作与会话控制入口 | `workspace:Docs/Architecture/GameActions.md` | 现行：手持使用、左键长按、动作队列与权限、风策略、暂停与持久会话 | |
 | 工程｜固定步协调与完整提交 | `workspace:Docs/Architecture/SimulationCommits.md` | 现行：固定步与预算重试、WorldBuffers只读双缓冲、观测按需导出及GPU交接边界 | |
 | 工程｜正常关闭请求与最终释放 | `workspace:Docs/Architecture/CloseRequests.md` | 现行：双语菜单、UI 倍率与命中、关闭保存失败的可恢复反馈 | |
 | 工程｜Core Allocator与容器后端的Pixel接入 | `context:GlobalDoc/CoreAllocatorAndContainers.md` | 现行：模板后端与实例资源选择、区块和scratch寿命、当前专项验证及限制 | |
-| 工程｜工程入口与Runtime/Dev模块边界 | `workspace:README.md` | 现行：PixelMain 同步、Runtime/Dev 边界与例外、正常入口、构建和验证 | |
+| 工程｜工程入口与Runtime/Dev模块边界 | `workspace:README.md` | 现行：PixelMain 同步、Runtime/Dev 边界、构建运行、验证及 Content 资源排障 | |
 | 工程｜Pixel 性能采样模块说明 | `workspace:Pixel/Source/Dev/Debug/Performance/README.md` | 现行：PerfTest配置、CPU统计、三线程trace名称与帧标记、日志时钟和插桩入口 | |
 | 工程｜Axiom通用CPU诊断 | `workspace:Axiom/Source/Core/Diagnostics/README.md` | 现行：PerfTest门控、RAII纳秒事件trace、聚合采样和静态动态链接合同 | |
 | 工程｜Axiom统一日志 | `workspace:Axiom/Source/Log/README.md` | 现行：默认毫秒时间戳、日志级别和格式化接口、共享实例及静态动态链接验证 | |
@@ -117,7 +117,7 @@
 | 历史｜游戏愿景模块化架构总验收 | `context:GlobalDoc/GameplayArchitectureAcceptance.md` | 历史：六阶段29项任务的组合合同、CPU与GPU/AET验证、独立审查及范围限制 | |
 | 历史｜Performance引擎迁移验收 | `workspace:Docs/DiagnosticsMigration.md` | 历史：通用诊断边界、PerfTest与纳秒trace、静态动态库及原生窗口验收结果 | |
 | 历史｜Natural v1固定生成参数 | `workspace:Pixel/Source/Runtime/Simulation/World/Generation/Version1.md` | 兼容：保留旧生成版本复现；新游戏默认Natural v3 | |
-| 系统·构式物品｜手持物品与木棍构式触发器 | `context:GlobalDoc/HandheldItems.md` | 现行：拾取木棍的身份与独立程序、方块与火把使用、v7 存档和旧物品迁移 | |
+| 系统·构式物品｜手持物品与木棍构式触发器 | `context:GlobalDoc/HandheldItems.md` | 现行：木棍身份与独立程序、方块与火把使用、左键长按、v7 存档及旧物品迁移 | |
 | 系统·世界｜昼夜与季节实现合同 | `context:GlobalDoc/WorldCalendar.md` | 现行：昼夜四季节奏、转换消息订阅与提交、季末晨昏、光照HUD及world.meta v7 | |
 | 工程｜Axiom字体与文字塑形 | `workspace:Axiom/Source/Render/Text/README.md` | 现行：FreeType/HarfBuzz、UTF-8 塑形与 RHI 绘制；Pixel 原生 UI 使用字体图集 | |
 | 工程｜Axiom本地化字符串与转换表 | `workspace:Axiom/Source/Localization/README.md` | 现行：LocalizedString、语言与地区回退；Pixel 背包、指南和菜单接入中英文 | |

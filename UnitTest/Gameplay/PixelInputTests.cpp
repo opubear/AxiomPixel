@@ -7,8 +7,9 @@
 #include "Runtime/Gameplay/FormulaBridge/DefaultProcess.h"
 #include <algorithm>
 #include <cmath>
-#include <iostream>
 #include <cstdlib>
+#include <iostream>
+#include <limits>
 #include <stdexcept>
 
 namespace {
@@ -341,6 +342,144 @@ void FormulaInputWithSimulationThread() {
     f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, pointer);
     Require(f.Session.LastAction(pixel::NativeCaller::Input)->Rejection == pixel::api::Reason::GamePaused,
         "paused input cast a formula");
+}
+
+void HeldMouseRepeatsAndAims() {
+    Fixture f;
+    f.HoldStick();
+    const MousePointerState right{{600, 300}, {800, 600}, {800, 600}};
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, right);
+    const auto &bolts = f.Session.GetFormulaRuntime().Projectiles();
+    Require(f.Input.IsMouseButtonHeld(MouseButton::MOUSE_BUTTON_LEFT) && bolts.size() == 1,
+            "left press must be queryable and activate immediately");
+    f.Input.UpdateHeldMouse(.25f);
+    Require(bolts.size() == 1, "the press frame must not double-activate, even at low FPS");
+    f.Input.UpdateHeldMouse(.05f);
+    Require(bolts.size() == 1, "held activation must wait for the repeat interval");
+    f.Input.UpdateHeldMouse(.051f);
+    Require(bolts.size() == 2, "holding left must activate again without another press event");
+    // A newer pointer snapshot must replace the original click's aim and DPI.
+    f.Camera.SetFramebufferSize({1600, 1200});
+    f.Input.UpdateMousePointer({{200, 300}, {800, 600}, {800, 600}});
+    f.Input.UpdateHeldMouse(.101f);
+    Require(bolts.size() == 3 && bolts.back().Velocity.X < 0,
+            "held activation must aim toward the current pointer");
+    f.Input.UpdateHeldMouse(1.f);
+    Require(bolts.size() == 4, "a stalled frame must not burst accumulated activations");
+    for (const float duration : {0.f, -1.f, std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()})
+        f.Input.UpdateHeldMouse(duration);
+    Require(bolts.size() == 4, "invalid frame durations must not activate held input");
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_RELEASE, 0, {});
+    f.Input.UpdateHeldMouse(.2f);
+    Require(!f.Input.IsMouseButtonHeld(MouseButton::MOUSE_BUTTON_LEFT) && bolts.size() == 4,
+            "release with an invalid pointer must still stop held activation");
+
+    for (const auto button : {MouseButton::MOUSE_BUTTON_RIGHT, MouseButton::MOUSE_BUTTON_MIDDLE, MouseButton::MOUSE_BUTTON_LAST}) {
+        f.Input.OnMouseButtonEvent(button, ButtonAction::ACTION_PRESS, 0, right);
+        Require(f.Input.IsMouseButtonHeld(button), "mouse buttons must expose held state");
+        const auto sequence = f.Session.LastAction(pixel::NativeCaller::Input)->Key.Sequence;
+        f.Input.UpdateHeldMouse(.2f);
+        Require(f.Session.LastAction(pixel::NativeCaller::Input)->Key.Sequence == sequence,
+                "only left mouse actions should repeat");
+        f.Input.OnMouseButtonEvent(button, ButtonAction::ACTION_RELEASE, 0, {});
+        Require(!f.Input.IsMouseButtonHeld(button), "mouse release must clear the matching button");
+    }
+    Require(!f.Input.IsMouseButtonHeld(static_cast<MouseButton>(-1)), "invalid mouse button must not be held");
+}
+
+void HeldMouseCancellation() {
+    for (int boundary = 0; boundary < 10; ++boundary) {
+        Fixture f;
+        f.HoldStick();
+        const MousePointerState pointer{{600, 300}, {800, 600}, {800, 600}};
+        if (boundary == 9)
+            f.KeyEvent(Key::KEY_G);
+        f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, pointer);
+        f.Input.UpdateHeldMouse(1.f / 60);
+        const auto sequence = f.Session.LastAction(pixel::NativeCaller::Input)->Key.Sequence;
+        switch (boundary) {
+        case 0: f.Input.ClearInputState(); break; // Focus loss / keyboard capture.
+        case 1: f.Input.ClearMouseInputState(); break; // Mouse capture by the debug UI.
+        case 2: f.KeyEvent(Key::KEY_F3); break;
+        case 3: f.KeyEvent(Key::KEY_TAB); break;
+        case 4: f.KeyEvent(Key::KEY_ESCAPE); break;
+        case 5: f.Session.Control(pixel::NativeCaller::Driver, pixel::api::SetPaused{true}); break;
+        case 6: f.Input.SetElementBrush(pixel::ElementBrush::Water); break;
+        case 7: f.Input.SetDevicePlacementEnabled(true); break;
+        case 8: f.KeyEvent(Key::KEY_G); break;
+        case 9: f.KeyEvent(Key::KEY_ESCAPE); break; // Close the open guide.
+        }
+        f.Input.UpdateHeldMouse(.2f);
+        Require(!f.Input.IsMouseButtonHeld(MouseButton::MOUSE_BUTTON_LEFT), "input boundary retained held mouse state");
+        f.Session.Control(pixel::NativeCaller::Driver, pixel::api::SetPaused{false});
+        if (f.Menu.IsOpen()) f.KeyEvent(Key::KEY_ESCAPE);
+        if (f.UI.Read().GuideOpen) f.KeyEvent(Key::KEY_ESCAPE);
+        f.UI.CloseInventory();
+        f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_REPEAT, 0, pointer);
+        f.Input.UpdateHeldMouse(.2f);
+        Require(f.Session.LastAction(pixel::NativeCaller::Input)->Key.Sequence == sequence
+                    && f.Session.GetFormulaRuntime().Projectiles().size() == 1
+                    && !f.Session.LastAction(pixel::NativeCaller::Debug),
+                "cleared mouse input resumed without a fresh press");
+    }
+}
+
+void HeldMouseRespectsInventory() {
+    Fixture f;
+    f.HoldStick();
+    const MousePointerState world{{600, 300}, {800, 600}, {800, 600}};
+    const auto placement = pixel::ui::InventoryLayout::Placement({800, 600});
+    const auto slot = pixel::ui::InventoryLayout::QuickSlot(2);
+    const double scale = placement.Width / pixel::ui::InventoryLayout::Width;
+    const MousePointerState panel{{placement.X + (slot.X + 24) * scale, placement.Y + (slot.Y + 24) * scale},
+                                 {800, 600}, {800, 600}};
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, panel);
+    f.Input.UpdateHeldMouse(.2f);
+    f.Input.UpdateMousePointer(world);
+    f.Input.UpdateHeldMouse(.2f);
+    Require(!f.Session.LastAction(pixel::NativeCaller::Input), "dragging from inventory started a world action");
+
+    f.UI.SelectQuickSlot(0);
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, world);
+    f.Input.UpdateHeldMouse(1.f / 60);
+    const auto sequence = f.Session.LastAction(pixel::NativeCaller::Input)->Key.Sequence;
+    f.Input.UpdateMousePointer(panel);
+    f.Input.UpdateHeldMouse(.2f);
+    Require(f.UI.Read().Selected == 0 && !f.Input.IsMouseButtonHeld(MouseButton::MOUSE_BUTTON_LEFT),
+            "dragging over inventory must cancel holding without selecting a slot");
+    f.Input.UpdateMousePointer(world);
+    f.Input.UpdateHeldMouse(.2f);
+    Require(f.Session.LastAction(pixel::NativeCaller::Input)->Key.Sequence == sequence,
+            "leaving inventory replayed a cancelled hold");
+
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, world);
+    f.Input.UpdateMousePointer({});
+    f.Input.UpdateHeldMouse(.2f);
+    Require(!f.Input.IsMouseButtonHeld(MouseButton::MOUSE_BUTTON_LEFT), "invalid viewport retained mouse holding");
+}
+
+void HeldMouseWithSimulationThread() {
+    Fixture f;
+    f.HoldStick();
+    f.Session.EnableSimulationThread();
+    const MousePointerState pointer{{600, 280}, {800, 600}, {800, 600}};
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, pointer);
+    const auto first = *f.Session.LastAction(pixel::NativeCaller::Input);
+    f.Input.UpdateHeldMouse(1.f / 60);
+    f.Session.Tick(1.f / 60, {});
+    Require(f.Session.FindAction(first.Key)->Applied() && f.Session.GetFormulaRuntime().Projectiles().size() == 1,
+            "threaded press frame repeated its queued action");
+    f.Session.BeginFrame();
+    f.Input.UpdateHeldMouse(.11f);
+    const auto repeat = *f.Session.LastAction(pixel::NativeCaller::Input);
+    Require(repeat.Queued() && repeat.Key.Sequence == first.Key.Sequence + 1,
+            "held activation must use the regular simulation action queue");
+    f.Session.Tick(1.f / 60, {});
+    Require(f.Session.FindAction(repeat.Key)->Applied() && f.Session.GetFormulaRuntime().Projectiles().size() == 2,
+            "threaded held action did not commit");
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_RELEASE, 0, pointer);
+    f.Input.UpdateHeldMouse(.2f);
+    Require(f.Session.LastAction(pixel::NativeCaller::Input)->Key == repeat.Key, "release queued an additional held action");
 }
 
 void DeviceInput() {
@@ -700,6 +839,14 @@ void ElementBrushInput() {
     Require(!f.Input.IsDevicePlacementEnabled(), "element tool retained device placement");
     f.KeyEvent(Key::KEY_1, ButtonAction::ACTION_PRESS, Mod::MOD_SHIFT);
     Require(f.Input.GetElementBrush() == pixel::ElementBrush::Disabled, "normal tool shortcut did not leave the brush");
+
+    f.Input.SetElementBrush(pixel::ElementBrush::Water);
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, pointer);
+    f.Input.UpdateHeldMouse(1.f / 60);
+    f.Input.OnMouseMove(600, 300);
+    f.Input.UpdateHeldMouse(.11f);
+    Require(f.Session.GetWorld().GetCell(110, 100).Type == pixel::CellTypeId::Water,
+            "holding the element brush must paint at the current pointer");
 }
 
 } // namespace
@@ -713,6 +860,10 @@ int main() {
         TorchInputWithQueuedClicks();
         FormulaInputAndContinuousAim();
         FormulaInputWithSimulationThread();
+        HeldMouseRepeatsAndAims();
+        HeldMouseCancellation();
+        HeldMouseRespectsInventory();
+        HeldMouseWithSimulationThread();
         DeviceInput();
         GardenReceiptOrdering();
         GardenStorageDiagnostic();
