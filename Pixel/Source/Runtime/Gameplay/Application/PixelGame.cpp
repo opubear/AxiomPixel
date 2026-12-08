@@ -65,14 +65,18 @@ void PixelGame::ConfigureEngine(GameEngine &engine) {
     });
 }
 
-void PixelGame::OnMouseButtonEvent(MouseButton button, ButtonAction action, int mods) {
-    // Direct interface calls have no queued event. Deferred input uses its snapshot above.
+MousePointerState PixelGame::CaptureMousePointer() const {
     auto *platform = GAxiom->Engine->GetPlatform();
     MousePointerState pointer;
     glfwGetCursorPos(platform->GetWindows(), &pointer.Position[0], &pointer.Position[1]);
     glfwGetWindowSize(platform->GetWindows(), &pointer.WindowSize[0], &pointer.WindowSize[1]);
     platform->GetFramebufferSize(pointer.FramebufferSize[0], pointer.FramebufferSize[1]);
-    OnMouseButtonEvent(button, action, mods, pointer);
+    return pointer;
+}
+
+void PixelGame::OnMouseButtonEvent(MouseButton button, ButtonAction action, int mods) {
+    // Direct interface calls have no queued event. Deferred input uses its snapshot above.
+    OnMouseButtonEvent(button, action, mods, CaptureMousePointer());
 }
 
 void PixelGame::ConfigureDiagnostics(axiom::diagnostics::CaptureSession &session) {
@@ -98,9 +102,12 @@ void PixelGame::Initialize() {
         GAxiom->Engine->GetInput()->SetCaptureCallbacks({
             .LatestEventId = [] { return ImguiManager::LatestInputEventId(); },
             .State = [this, ui] {
-                return InputCaptureState{.Keyboard = !Menu.IsOpen() && ImguiManager::WantsKeyboardCapture(),
+                const InputCaptureState capture{.Keyboard = !Menu.IsOpen() && ImguiManager::WantsKeyboardCapture(),
                     .Mouse = !Menu.IsOpen() && ImguiManager::WantsMouseCapture(),
                     .ProcessedEventId = ui->ProcessedInputEventId()};
+                if (capture.Mouse)
+                    Input.ClearMouseInputState();
+                return capture;
             }});
         ui->SetFrameContent([this] {
             if (Menu.IsOpen()) return;
@@ -127,6 +134,7 @@ void PixelGame::FrameBegin() {
     std::array<int, 2> size{};
     GAxiom->Engine->GetPlatform()->GetFramebufferSize(size[0], size[1]);
     Camera.SetFramebufferSize(size);
+    Input.UpdateMousePointer(CaptureMousePointer());
     pixel::performance::FrameProfiler::Count(pixel::performance::Counter::FramebufferPixels,
         uint64_t(std::max(0, size[0])) * uint64_t(std::max(0, size[1])));
 }
@@ -146,6 +154,7 @@ void PixelGame::Tick(float duration) {
     PIXEL_PROFILE_SCOPE(GameTick);
     if (!std::isfinite(duration) || duration <= 0)
         return;
+    Input.UpdateHeldMouse(duration);
     auto input = Input.ConsumePlayerInput();
     if (Performance.WalkForCapture()) input.Horizontal = 1;
     const bool paused = Session.IsPaused();

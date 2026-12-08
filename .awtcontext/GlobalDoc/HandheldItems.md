@@ -1,6 +1,6 @@
 # 手持物品、木棍构式与世界拾取合同
 
-状态：现行。核对日期：2026-11-18。入口为[构式、资源与背包系统](SystemsFormulaItems.md)；库存事务见[Items](Items.md)，构式语言和运行边界见[FormulaComposition](../../Docs/Architecture/FormulaComposition.md)。
+状态：现行。核对日期：2026-12-07。入口为[构式、资源与背包系统](SystemsFormulaItems.md)；库存事务见[Items](Items.md)，构式语言和运行边界见[FormulaComposition](../../Docs/Architecture/FormulaComposition.md)。
 
 ## 玩家操作
 
@@ -12,6 +12,8 @@
 
 普通左键和Shift＋左键均使用当前手持物：木棍从身体外缘朝鼠标释放自己的构式，方块在玩家身体左／右侧的中部高度，放到身体外侧相邻的完整格子；人物移动到小数格位置也遵循同一规则。左右由点击目标相对于身体中心的位置决定，鼠标远近不改变放置距离。空手拒绝使用，右键继续开采。UI命中、显式元素笔刷和设备布置模式仍先处理输入。
 
+左键按下立即使用，按住时持续尝试使用当前手持物并随鼠标更新瞄准。触发间隔、停止与UI捕获规则统一见[鼠标持续触发合同](../../Docs/Architecture/GameActions.md#鼠标按住与左键持续触发2026-11-14)。每次尝试仍受相同库存、占用和构式额度校验；失败不扣料。
+
 F4的 `Equip preset`、`Apply process` 修改当前手持木棍；没有持有木棍时禁用。`Load applied process`读取该木棍源码，编译只改草稿，应用只改选中木棍。其他木棍和已经运行的实例保留自己的程序；切换到空手后，仍可停止或唤醒之前释放的实例。人物仍作为施法来源，用于开采收益、友伤排除和停止／唤醒归属；这不代表人物持有可激活的构式。
 
 ## 使用接口与数据归属
@@ -22,7 +24,7 @@ F4的 `Equip preset`、`Apply process` 修改当前手持木棍；没有持有�
 
 `ItemRef = {ItemId, Instance}`；Instance=0引用资源栈，非零引用一根独立木棍。木棍ID为wooden_stick=2001，实例身份由Inventory单调分配，Clear不复用。每根木棍拥有不可变ProgramArtifact及独立FormulaVersion。激活的ProgramRef为 `{(1<<63)|Instance, FormulaVersion}`；运行实例保留精确产物，编辑无需改变其他实例。
 
-`UseHeldItem`携带点击时选中的ItemRef和目标，进入原有去重／模拟线程动作队列。执行时重新校验背包所有权和可用数量；随后切换快捷格不会将已排队点击改成另一种物品。方块横向目标按身体左边缘floor−1、右边缘ceil选格，计算使用区块内坐标，避免半格偏移选中自身占据格。方块放置复用PlaceMaterial的空气、角色／设备占用、驻留与预算预检，成功放置才消费一份；失败保持库存和地形。木棍使用不消费物品，返回实际木棍程序身份的ActivationResult。Input不能通过旧ActivateProgram绕过手持物；Debug/Driver保留工作台程序激活用于显式夹具和世界意志工具。
+`UseHeldItem`携带每次触发时选中的ItemRef和目标，进入原有去重／模拟线程动作队列。执行时重新校验背包所有权和可用数量；随后切换快捷格不会将已排队请求改成另一种物品。方块横向目标按身体左边缘floor−1、右边缘ceil选格，计算使用区块内坐标，避免半格偏移选中自身占据格。方块放置复用PlaceMaterial的空气、角色／设备占用、驻留与预算预检，成功放置才消费一份；失败保持库存和地形。木棍使用不消费物品，返回实际木棍程序身份的ActivationResult。Input不能通过旧ActivateProgram绕过手持物；Debug/Driver保留工作台程序激活用于显式夹具和世界意志工具。
 
 ## 掉落、容量与提交
 

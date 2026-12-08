@@ -37,7 +37,7 @@
 - 引擎已开放多组资源绑定、实例顶点输入、深度和多颜色离屏目标、MSAA 解析以及同帧 Compute 写图后采样。Pixel 的游戏渲染策略仍持有自身的 Pass、shader 和帧槽资源。[引擎公开 RHI 合同](../../Axiom/.awtcontext/GlobalDoc/Architecture.md#反射描述符与帧槽资源)
 - 交换链重建后，引擎按 Render 域名字 `RHI.PresentationChanged` 通知 Render 与 ImGui，Pixel 渲染策略随回调更新尺寸相关资源。[引擎事件订阅合同](../../Axiom/Source/Core/Events/README.md)
 - `GameConfig.json` 的 `SceneScale` 与 `UIScale` 独立控制场景与UI显示；连续空间仍为每格50厘米，见[空间单位](../../Docs/WorldUnits.md)。
-- 键鼠由 Input 适配到 Gameplay；点击使用输入事件自带的鼠标与窗口快照。Gameplay核心不依赖Input、Render或ImGui。
+- 键鼠由 Input 适配到 Gameplay；点击使用输入事件自带的鼠标与窗口快照，左键按住持续触发并使用每帧更新的指针，松开、暂停或UI接管后停止。间隔与边界见[鼠标持续触发合同](../../Docs/Architecture/GameActions.md#鼠标按住与左键持续触发2026-11-14)。Gameplay核心不依赖Input、Render或ImGui。
 - 渲染消费自持有的冻结帧；世界、权威角色、物品、构式和UI应解释同一提交；玩家显示位置另有预测推进。角色预测仅用于呈现，权威碰撞和保存仍属于模拟。
 - 场景完成后先合成线性照明并执行tonemapping，再叠加原生UI与开发UI，最后由sRGB呈现目标编码。
 - F1隐藏普通场景效果，用方向颜色诊断力场；它不表达强度，也不代替普通画面的体验验证。
@@ -57,6 +57,8 @@
 | `RawData/Environment/Biomes` | 沙漠／雪山原件与2560×1440制品 | 可校验并恢复当前背景 |
 | `RawData/Monsters` | 怪物原包、许可、动作清单与预览 | 运行接入使用整理后的制品与清单 |
 | `Pixel/Content` | 运行时PNG、游戏资产JSON与来源映射 | 游戏只读此处；PNG和许可复制件按当前规则被Git忽略，发布包须单独携带 |
+
+素材包若解压到仓库根目录 `Content/`，应按[资源目录排障](../../Docs/ArtAssetIntegration.md#文件存在但启动报找不到png)校验并复制到 `Pixel/Content/`。启动错误中的绝对路径才是实际读取位置；文件在其他目录存在不能满足加载要求，编译也不会自动复制这些本地素材。
 
 每次新增或替换资源应保留来源与许可／生成记录，更新 `SOURCE.json`、配置与哈希，并检查真实尺寸、动作网格、透明边缘及实际游戏效果。生成素材应注明工具与提示词，不将生成来源描述为第三方许可。候选库中的攻击特效或装备素材没有经过接线时只属于候选。
 

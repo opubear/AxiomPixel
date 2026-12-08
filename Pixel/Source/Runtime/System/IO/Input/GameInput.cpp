@@ -8,6 +8,15 @@
 #include <utility>
 
 namespace pixel {
+namespace {
+bool IsValidPointer(const MousePointerState &pointer) {
+    return pointer.WindowSize[0] > 0 && pointer.WindowSize[1] > 0 && pointer.FramebufferSize[0] > 0 && pointer.FramebufferSize[1] > 0
+        && std::isfinite(pointer.Position[0]) && std::isfinite(pointer.Position[1])
+        && pointer.Position[0] >= 0 && pointer.Position[1] >= 0
+        && pointer.Position[0] < pointer.WindowSize[0] && pointer.Position[1] < pointer.WindowSize[1];
+}
+} // namespace
+
 GameInput::GameInput(GameSession &session, GameCamera &camera, PresentationControl &presentation, ui::InventoryUI &ui, ui::GameMenuUI &menu, GameInputHost host)
     : Session(session), Camera(camera), Presentation(presentation), UI(ui), Menu(menu), Host(std::move(host)) {
     if (!Host.RequestQuit || !Host.ToggleDebugUI || !Host.ToggleFormulaEditor || !Host.GetFramebufferSize)
@@ -16,7 +25,46 @@ GameInput::GameInput(GameSession &session, GameCamera &camera, PresentationContr
 void GameInput::ClearInputState() {
     Move.fill(false);
     JumpRequested = false;
+    ClearMouseInputState();
     Session.ClearPlayerInput();
+}
+void GameInput::ClearMouseInputState() {
+    MouseButtons.fill(false);
+    RepeatLeft = LeftPressedThisFrame = false;
+    LeftRepeatElapsed = 0;
+}
+bool GameInput::IsMouseButtonHeld(MouseButton button) const {
+    const auto index = size_t(button);
+    return index < MouseButtons.size() && MouseButtons[index];
+}
+void GameInput::UpdateHeldMouse(float duration) {
+    if (Session.IsPaused() || Menu.IsOpen()) {
+        ClearMouseInputState();
+        return;
+    }
+    if (!std::isfinite(duration) || duration <= 0 || !RepeatLeft)
+        return;
+    if (!IsValidPointer(Pointer)) {
+        ClearMouseInputState();
+        return;
+    }
+    const float x = float(Pointer.Position[0] * Pointer.FramebufferSize[0] / Pointer.WindowSize[0]);
+    const float y = float(Pointer.Position[1] * Pointer.FramebufferSize[1] / Pointer.WindowSize[1]);
+    // Hit testing must not select/bind inventory entries during a drag.
+    if (UI.PointerPress(x, y, Pointer.FramebufferSize, false)) {
+        ClearMouseInputState();
+        return;
+    }
+    // The frame containing the press already dispatched its immediate action.
+    if (std::exchange(LeftPressedThisFrame, false))
+        return;
+    constexpr float repeatInterval = .1f;
+    LeftRepeatElapsed += duration;
+    if (LeftRepeatElapsed < repeatInterval)
+        return;
+    // Retain the fractional interval, but never burst after a stalled frame.
+    LeftRepeatElapsed = std::fmod(LeftRepeatElapsed, repeatInterval);
+    ApplyWorldMouseAction(MouseButton::MOUSE_BUTTON_LEFT, 0, Pointer);
 }
 void GameInput::SetControlMode(ControlMode mode) {
     if (mode == Mode)
@@ -113,12 +161,19 @@ void GameInput::CreateGarden() {
 }
 
 void GameInput::OnMouseButtonEvent(MouseButton button, ButtonAction action, int mods, const MousePointerState &pointer) {
-    if (action != ButtonAction::ACTION_PRESS || (button != MouseButton::MOUSE_BUTTON_LEFT && button != MouseButton::MOUSE_BUTTON_RIGHT))
+    const auto index = size_t(button);
+    if (index >= MouseButtons.size() || (action != ButtonAction::ACTION_PRESS && action != ButtonAction::ACTION_RELEASE))
         return;
-    if (pointer.WindowSize[0] <= 0 || pointer.WindowSize[1] <= 0 || pointer.FramebufferSize[0] <= 0 || pointer.FramebufferSize[1] <= 0
-        || !std::isfinite(pointer.Position[0]) || !std::isfinite(pointer.Position[1])
-        || pointer.Position[0] < 0 || pointer.Position[1] < 0
-        || pointer.Position[0] >= pointer.WindowSize[0] || pointer.Position[1] >= pointer.WindowSize[1])
+    MouseButtons[index] = action == ButtonAction::ACTION_PRESS;
+    if (button == MouseButton::MOUSE_BUTTON_LEFT) {
+        RepeatLeft = LeftPressedThisFrame = false;
+        LeftRepeatElapsed = 0;
+    }
+    // Releases always clear held state, even outside the window or over UI.
+    if (action == ButtonAction::ACTION_RELEASE || (button != MouseButton::MOUSE_BUTTON_LEFT && button != MouseButton::MOUSE_BUTTON_RIGHT))
+        return;
+    Pointer = pointer;
+    if (!IsValidPointer(pointer))
         return;
     const float x = float(pointer.Position[0] * pointer.FramebufferSize[0] / pointer.WindowSize[0]);
     const float y = float(pointer.Position[1] * pointer.FramebufferSize[1] / pointer.WindowSize[1]);
@@ -139,6 +194,11 @@ void GameInput::OnMouseButtonEvent(MouseButton button, ButtonAction action, int 
             SetElementBrush(ElementBrush::Disabled);
         return;
     }
+    if (button == MouseButton::MOUSE_BUTTON_LEFT && !Session.IsPaused())
+        RepeatLeft = LeftPressedThisFrame = true;
+    ApplyWorldMouseAction(button, mods, pointer);
+}
+void GameInput::ApplyWorldMouseAction(MouseButton button, int mods, const MousePointerState &pointer) {
     const auto cell = Camera.PickCell(pointer);
     if (!cell)
         return;
@@ -193,6 +253,7 @@ void GameInput::WorldRightClick(api::Cell target, int mods) {
 
 void GameInput::OnKeyEvent(Key key, int, ButtonAction action, Mod mods) {
     if (key == Key::KEY_ESCAPE && action == ButtonAction::ACTION_PRESS) {
+        ClearMouseInputState();
         if (!Menu.IsOpen() && UI.Read().GuideOpen) {
             UI.ToggleGuide(Session.IsPersistent());
             return;
@@ -225,6 +286,7 @@ void GameInput::OnKeyEvent(Key key, int, ButtonAction action, Mod mods) {
     }
     switch (key) {
     case Key::KEY_G:
+        ClearMouseInputState();
         UI.ToggleGuide(Session.IsPersistent());
         break;
     case Key::KEY_ENTER: CreateGarden(); break;
@@ -237,7 +299,10 @@ void GameInput::OnKeyEvent(Key key, int, ButtonAction action, Mod mods) {
             else SetGuideFeedback("Walk closer to the home flower", "ComeCloser");
         }
         break;
-    case Key::KEY_TAB: UI.ToggleInventory(); break;
+    case Key::KEY_TAB:
+        ClearMouseInputState();
+        UI.ToggleInventory();
+        break;
     case Key::KEY_SPACE:
         if (Mode == ControlMode::Standard)
             JumpRequested = true;
@@ -263,6 +328,13 @@ void GameInput::OnKeyEvent(Key key, int, ButtonAction action, Mod mods) {
     }
 }
 const char *GameInput::ControlsDescription() {
-    return "Pixel: G garden field guide; Enter on guide to create garden; E near home builds; Ctrl+right click device adds 8 coal; Tab inventory; 1-7 select quick slot; click inventory item to bind selected quick slot; Shift+1 normal tool, Shift+2 water, Shift+3 steam, Shift+4 fire; element brush left click spawns a disk; left click use held item (stick casts, blocks place in front, torch on aimed ground); right click pick up torch, Shift+right click light or extinguish it; F2 Drop wooden stick, approach to pick up; B toggle device placement (4 stone + 2 copper ore); right click device enable/disable, otherwise mine; Shift+right click device recycle; A/D move; Space jump/swim up; F3 debug camera (WASD pan); +/- zoom; F1 force-field view; F2 Debug UI; F4 Formula Editor; T tint; PageDown next region; R new world with selected generator; Escape close inventory / toggle game menu; Quit game in menu exits";
+    return "Pixel: G garden field guide; Enter on guide to create garden; E near home builds; Ctrl+right click device adds 8 coal; "
+           "Tab inventory; 1-7 select quick slot; click inventory item to bind selected quick slot; "
+           "Shift+1 normal tool, Shift+2 water, Shift+3 steam, Shift+4 fire; "
+           "left click acts immediately, hold to repeat every 0.1s (brush paints, device tool builds, stick casts, blocks place in front, torch on aimed ground); "
+           "right click pick up torch, Shift+right click light or extinguish it; F2 Drop wooden stick, approach to pick up; "
+           "B toggle device placement (4 stone + 2 copper ore); right click device enable/disable, otherwise mine; Shift+right click device recycle; "
+           "A/D move; Space jump/swim up; F3 debug camera (WASD pan); +/- zoom; F1 force-field view; F2 Debug UI; F4 Formula Editor; "
+           "T tint; PageDown next region; R new world with selected generator; Escape close guide/inventory or toggle game menu; Quit game in menu exits";
 }
 } // namespace pixel

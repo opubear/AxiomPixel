@@ -23,6 +23,22 @@
 - 新群落材质可运行 `python3 RawData/Materials/Biomes/install_runtime.py` 恢复；群落背景可运行 `python3 RawData/Environment/Biomes/install_runtime.py` 恢复；怪物恢复流程见[素材说明](../RawData/Monsters/README.md)。旧背景／人物仍依赖本地 ArtRaw 原件与各包记录，没有统一全量恢复命令。
 - 改资源时同步配置、来源记录及对应 CPU/GPU 检查；不得用新增预览、下载成功或概念图代替游戏实际接入验收。
 
+## 文件存在但启动报找不到PNG
+
+首先核对报错中的完整路径。使用仓库启动脚本时，清单里的 `Art/Characters/Gandalf/body.png` 解析为 `Pixel/Content/Art/Characters/Gandalf/body.png`；仓库根目录的 `Content/Art/Characters/Gandalf/body.png` 不在游戏读取目录。清单路径相对游戏 Content，不能改成 `../Content/...` 绕过目录边界。
+
+如果本地素材包解压到了仓库根目录的 `Content/Art/`，核对对应 `SOURCE.json` 的 SHA-256 后，在仓库根目录补齐运行时副本，并保留随包许可和来源记录：
+
+```sh
+# 仅补齐缺失文件，保留 Pixel/Content/Art 下已有资源。
+cp -an Content/Art/. Pixel/Content/Art/
+./run-release.sh
+```
+
+补齐资源后重启游戏即可重新加载。PNG 与许可复制件被 Git 忽略，拉取代码、运行 `./sync-axiom.sh` 或编译 Pixel 都不会自动恢复这些文件。换机器或制作运行包时应携带完整的 `Pixel/Content/Art/`。来源制品的恢复入口见上一节。
+
+2026-11-14 本地修复验证：补齐并按来源哈希核验71张PNG，三个美术清单的85张PNG均存在；`Pixel.ArtAssets`、`Pixel.TerrainAssets`、`Pixel.CharacterAnimation` 和 `Pixel.Monsters` 四项CPU测试通过。Linux / RTX 3070 Laptop 的 Release 正常入口完成1帧预热与4帧采样，退出码0。沙箱内窗口初始化失败，完整启动验证在沙箱外执行；此结果不代表完整视觉回归。
+
 ## 2026-10-20 背景接入基线
 
 2026-10-20。本轮选用 ArtRaw 中 NaturalParallax2K 的一组四层山林背景，复制整理后的四张 2560×1440 RGBA PNG 到 `Pixel/Content/Art/NaturalParallax/`。原件不改动，复制件的 SHA-256 与 `Layers2K/` 一致。运行时没有 ArtRaw 路径依赖。本轮替换背景，泥土与角色沿用现有外观；构式效果尚未接入真实游戏，不在本次资源组范围内。
