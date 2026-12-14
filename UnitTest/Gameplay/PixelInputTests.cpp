@@ -24,8 +24,9 @@ struct Fixture {
     pixel::ui::InventoryUI UI;
     std::array<int, 2> Framebuffer{800, 600};
     pixel::ui::GameMenuUI Menu;
+    pixel::ui::FormulaConfigUI FormulaConfig;
     int QuitRequests = 0, PanelToggles = 0, EditorToggles = 0;
-    pixel::GameInput Input{Session, Camera, Presentation, UI, Menu, {
+    pixel::GameInput Input{Session, Camera, Presentation, UI, Menu, FormulaConfig, {
         [this] { ++QuitRequests; },
         [this] { ++PanelToggles; }, [this] { ++EditorToggles; }, [this] { return Framebuffer; }}};
     explicit Fixture(pixel::items::PlayerProfile profile = {}, pixel::SessionMode mode = pixel::SessionMode::Finite)
@@ -853,6 +854,99 @@ void ElementBrushInput() {
             "holding the element brush must paint at the current pointer");
 }
 
+void ConfigureHeldFormulaFromGame() {
+    using namespace pixel;
+    using Layout = ui::FormulaConfigLayout;
+    Fixture f;
+    f.KeyEvent(Key::KEY_C);
+    Require(f.FormulaConfig.IsOpen(), "formula config did not open without a stick");
+    const auto emptyStamp = f.Session.CurrentCommit();
+    f.KeyEvent(Key::KEY_ENTER);
+    Require(f.Session.CurrentCommit() == emptyStamp, "formula config applied without a stick");
+    f.KeyEvent(Key::KEY_ESCAPE);
+    Require(!f.FormulaConfig.IsOpen() && !f.Menu.IsOpen(), "Escape did not close only formula config");
+
+    f.HoldStick();
+    const auto held = f.UI.HeldItem();
+    Require(held.has_value(), "test has no held stick");
+    auto &inventory = testing::SessionAccess::Inventory(f.Session);
+    items::ItemRef other;
+    Require(inventory.CreateStick(inventory.Reference(f.Session.PlayerInventory()), DefaultPlayerProcess(), other)
+        == items::Result::Applied, "second stick fixture failed");
+    const auto find = [&](items::ItemRef item) { return inventory.FindInstance(f.Session.PlayerInventory(), item); };
+    const auto original = *find(*held);
+    const auto otherOriginal = *find(other);
+    f.KeyEvent(Key::KEY_D);
+    f.KeyEvent(Key::KEY_SPACE);
+    f.KeyEvent(Key::KEY_C);
+    f.KeyEvent(Key::KEY_2);
+    f.KeyEvent(Key::KEY_RIGHT);
+    const auto input = f.Input.ConsumePlayerInput();
+    Require(input.Horizontal == 0 && !input.Jump && f.UI.HeldItem() == held,
+            "formula config passed through movement, jump or slot selection");
+    const MousePointerState outside{{780, 570}, {800, 600}, {800, 600}};
+    for (auto button : {MouseButton::MOUSE_BUTTON_LEFT, MouseButton::MOUSE_BUTTON_RIGHT})
+        f.Input.OnMouseButtonEvent(button, ButtonAction::ACTION_PRESS, 0, outside);
+    f.Input.UpdateHeldMouse(.2f);
+    Require(!f.Session.LastAction(NativeCaller::Input) && *find(*held) == original,
+            "modal click or unconfirmed edits changed the world");
+    f.KeyEvent(Key::KEY_ESCAPE);
+    Require(*find(*held) == original, "closing applied the draft");
+
+    f.KeyEvent(Key::KEY_C);
+    f.KeyEvent(Key::KEY_2);
+    f.KeyEvent(Key::KEY_RIGHT);
+    f.FormulaConfig.SetUIScale(1.5f);
+    const auto bounds = Layout::Placement({1600, 1200}, 1.5f);
+    const auto point = [&](ui::Rect rect) {
+        return MousePointerState{{(bounds.X + (rect.X + rect.Width / 2) * bounds.Width / Layout::Width) / 2,
+                                  (bounds.Y + (rect.Y + rect.Height / 2) * bounds.Height / Layout::Height) / 2},
+                                 {800, 600}, {1600, 1200}};
+    };
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, point(Layout::ApplyButton()));
+    const FormulaConfiguration mining{FormulaPattern::Mining, {3, 40}};
+    Require(find(*held)->FormulaVersion == original.FormulaVersion + 1
+                && ReadFormulaConfiguration(*find(*held)->Formula) == mining && *find(other) == otherOriginal,
+            "scaled apply did not install the chosen parameters on only the held stick");
+    Require(!f.Session.LastAction(NativeCaller::Input) && f.Session.GetFormulaRuntime().Stats().Roots == 0,
+            "applying a configuration cast a formula");
+    const auto applied = *find(*held);
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, point(Layout::CloseButton()));
+    f.KeyEvent(Key::KEY_C);
+    f.KeyEvent(Key::KEY_ENTER);
+    Require(*find(*held) == applied, "reopening lost the applied configuration or incremented its version");
+
+    f.KeyEvent(Key::KEY_LEFT);
+    f.Session.Control(NativeCaller::Driver, api::SetPaused{true});
+    f.KeyEvent(Key::KEY_ENTER);
+    Require(*find(*held) == applied, "a paused world accepted formula changes");
+    f.Session.Control(NativeCaller::Driver, api::SetPaused{false});
+    Require(bool(f.Session.ApplyHeldProcess(NativeCaller::Debug, *held, DefaultPlayerProcess())),
+            "could not simulate an external edit");
+    f.KeyEvent(Key::KEY_ENTER);
+    Require(find(*held)->Formula->Identity() == DefaultPlayerProcess().Identity(), "stale draft replaced a newer program");
+    const auto epoch = f.Session.WorldEpoch();
+    const auto version = find(*held)->FormulaVersion;
+    Require(f.Session.ConfigureHeldFormula(epoch + 1, *held, version, mining).Rejection == api::Reason::StaleEpoch
+                && f.Session.ConfigureHeldFormula(epoch, *held, version - 1, mining).Rejection == api::Reason::StaleProgram
+                && f.Session.ConfigureHeldFormula(epoch, *held, version, {FormulaPattern::Mining, {4, 40}}).Rejection
+                    == api::Reason::InvalidProgram,
+            "configuration accepted a stale target or an out-of-range parameter");
+
+    for (const auto &pattern : FormulaPatterns()) {
+        auto minimum = pattern.Defaults();
+        auto maximum = minimum;
+        for (size_t i = 0; i < pattern.Parameters.size(); ++i) {
+            minimum.Values[i] = pattern.Parameters[i].Minimum;
+            maximum.Values[i] = pattern.Parameters[i].Maximum;
+        }
+        for (auto settings : {minimum, pattern.Defaults(), maximum}) {
+            const auto program = BuildConfiguredFormula(settings);
+            Require(program && ReadFormulaConfiguration(*program) == settings, "a supported pattern did not compile and decode");
+        }
+    }
+}
+
 } // namespace
 int main() {
     try {
@@ -875,6 +969,7 @@ int main() {
         OrdinaryGardenTrail();
         InventoryInput();
         GameMenuBlocksGameplay();
+        ConfigureHeldFormulaFromGame();
         ElementBrushInput();
         std::cout << "Pixel input behavior passed\n";
     } catch (const std::exception &error) {

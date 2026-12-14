@@ -2,6 +2,7 @@
 #include "Runtime/Gameplay/Garden/ForceGardenProgram.h"
 #include "Runtime/Gameplay/GameSession/GameSession.h"
 #include "Runtime/Gameplay/FormulaBridge/DefaultProcess.h"
+#include "Runtime/Gameplay/FormulaBridge/FormulaConfiguration.h"
 #include <algorithm>
 #include <cmath>
 
@@ -74,9 +75,9 @@ api::ControlReceipt GameSession::DropWoodenStick(NativeCaller caller) {
     if (material->Type != CellTypeId::Air || Machines.FindAt(cell.X, cell.Y))
         return {api::ControlStatus::Rejected, api::Reason::Blocked, "Drop position is blocked"};
 
-    items::ItemRef item;
     if (!items::PrepareDrop(DroppedItems))
         return {api::ControlStatus::Rejected, api::Reason::LimitExceeded, "Too many dropped items"};
+    items::ItemRef item;
     const auto created = Inventory.CreateStick(Inventory.Reference(GroundBag), DefaultPlayerProcess(), item);
     if (created == items::Result::CapacityExceeded)
         return {api::ControlStatus::Rejected, api::Reason::LimitExceeded, "Too many dropped items"};
@@ -125,7 +126,6 @@ void GameSession::StepDroppedItems() {
         }
         drop.Step(terrain, dt, pull);
     }
-}
 
     std::erase_if(DroppedItems, [&](const auto &drop) {
         if (drop.PickupDelay)
@@ -141,6 +141,7 @@ void GameSession::StepDroppedItems() {
             throw std::logic_error("preflighted dropped item transfer failed");
         return true;
     });
+}
 
 ApplyProgramResult GameSession::CopyGardenFormula(uint64_t epoch, api::Cell source,
                                                 std::optional<items::ItemRef> held, uint64_t version) {
@@ -179,6 +180,38 @@ ApplyProgramResult GameSession::ApplyHeldProcess(NativeCaller caller, items::Ite
         return {api::Reason::InsufficientItems, {}, "Hold a wooden stick to edit its formula"};
     if (Inventory.SetFormula(Inventory.Reference(PlayerBag), item, program) != items::Result::Applied)
         throw std::logic_error("owned stick could not receive its formula");
+    CommitChange();
+    return {api::Reason::None, items::ItemProgram(*Inventory.FindInstance(PlayerBag, item)), {}};
+}
+
+ApplyProgramResult GameSession::ConfigureHeldFormula(uint64_t epoch, items::ItemRef item, uint64_t version,
+                                                      const FormulaConfiguration &configuration) {
+    if (Worker && !Worker->IsCurrent())
+        return Worker->Invoke([&] { return ConfigureHeldFormula(epoch, item, version, configuration); });
+    const auto reject = [](api::Reason reason) { return ApplyProgramResult{reason, {}, api::ReasonName(reason)}; };
+    if (epoch != Epoch)
+        return reject(api::Reason::StaleEpoch);
+    const auto reason = WriteRejection();
+    if (reason != api::Reason::None)
+        return reject(reason);
+    if (DeferredPublication || Simulation.HasPendingStep() || !PendingActions.empty())
+        return reject(api::Reason::NotReady);
+    const auto *stick = Inventory.FindInstance(PlayerBag, item);
+    if (!stick || !stick->Formula)
+        return reject(api::Reason::InsufficientItems);
+    if (stick->FormulaVersion != version)
+        return reject(api::Reason::StaleProgram);
+    if (ReadFormulaConfiguration(*stick->Formula) == configuration)
+        return {api::Reason::None, items::ItemProgram(*stick), {}};
+    if (version == UINT64_MAX - 1)
+        return reject(api::Reason::LimitExceeded);
+    const auto program = BuildConfiguredFormula(configuration);
+    if (!program)
+        return reject(api::Reason::InvalidProgram);
+    if (const auto rejected = PrepareWorldMutation(); rejected != api::Reason::None)
+        return reject(rejected);
+    if (Inventory.SetFormula(Inventory.Reference(PlayerBag), item, *program) != items::Result::Applied)
+        throw std::logic_error("owned stick could not receive its configuration");
     CommitChange();
     return {api::Reason::None, items::ItemProgram(*Inventory.FindInstance(PlayerBag, item)), {}};
 }

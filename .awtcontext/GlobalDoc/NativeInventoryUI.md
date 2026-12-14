@@ -40,7 +40,7 @@ CPU检查真实数量投影、绑定/耗尽/重新取得、世界替换、空发
 
 ## 双语文字与随包资源
 
-原生背包、日历、育圃引导与 ESC 菜单通过游戏的 NativeText 共享语言和字号缓存。启动时读取 `PIXEL_UI_LOCALE`，支持英文和中文的语言、文字及地区标签，也接受 POSIX 格式。比如 `zh-CN`、`zh_CN.UTF-8` 和 `zh_Hant_TW.UTF-8@pinyin` 都选择中文，查表时保留文字与地区、忽略编码与修饰符。未设置、空串或格式无效时选择英文。格式合法的标签会保留，按该地区、父语言、英文的顺序查表。菜单右上角的“中文”／“EN”按钮在当前会话切换语言，两个画布在下次发布时重新绘制。命中使用同一逻辑画布与缩放参数。资源位于 Pixel 项目的 `Content/Localization/{en,zh}.json` 和 `Content/Fonts/PixelUI.otf`。UI 使用引擎 FreeType/HarfBuzz 塑形，在 CPU 画布中按字形 coverage 混合，位于色调映射之后的原生通道按帧槽上传。整倍与小数 UIScale 共用布局。文字超出画布时在边缘裁剪，按钮按实际字形 advance 居中。
+原生背包、日历、育圃引导、ESC 菜单和[构式配置](../../Docs/Architecture/FormulaComposition.md#游戏内配置)通过游戏的 NativeText 共享语言和字号缓存。启动时读取 `PIXEL_UI_LOCALE`，支持英文和中文的语言、文字及地区标签，也接受 POSIX 格式。比如 `zh-CN`、`zh_CN.UTF-8` 和 `zh_Hant_TW.UTF-8@pinyin` 都选择中文，查表时保留文字与地区、忽略编码与修饰符。未设置、空串或格式无效时选择英文。格式合法的标签会保留，按该地区、父语言、英文的顺序查表。菜单右上角的“中文”／“EN”按钮在当前会话切换语言，各画布在下次显示时按新语言绘制。命中使用同一逻辑画布与缩放参数。资源位于 Pixel 项目的 `Content/Localization/{en,zh}.json` 和 `Content/Fonts/PixelUI.otf`。UI 使用引擎 FreeType/HarfBuzz 塑形，在 CPU 画布中按字形 coverage 混合，位于色调映射之后的原生通道按帧槽上传。整倍与小数 UIScale 共用布局。文字超出画布时在边缘裁剪，按钮按实际字形 advance 居中。
 
 转换表沿所选地区的父语言、英文、调用方提供的原文、键逐级回退。中文子集涵盖转换表实际使用的字符、可打印 ASCII、语言按钮及替代字符。未包含的字符显示字体的缺字框。字体、表或格式损坏会使资源加载失败。美术包和翻译表随发布内容一起分发。
 

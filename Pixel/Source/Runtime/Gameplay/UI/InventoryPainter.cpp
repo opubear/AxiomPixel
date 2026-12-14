@@ -175,6 +175,10 @@ void PaintInventory(const InventoryView &view, std::vector<std::byte> &pixels, N
     paint.Text(12, 90, ItemName(paint, selected), selected.Item ? TextColor : Muted);
     if (selected.Item)
         paint.Text(240, 90, paint.Label("pixel.bag.ready", "Ready") + " " + std::to_string(selected.Quantity - selected.Reserved), Muted);
+    if (selected.Item == items::ItemId::WoodenStick && selected.Reference()) {
+        const auto shortcut = paint.Label("pixel.formula.shortcut", "C Formula");
+        paint.Text(384 - paint.TextWidth(shortcut), 90, shortcut, Gold);
+    }
 
     if (view.GuideOpen) PaintGardenGuide(paint, view);
     if (!view.Expanded) return;

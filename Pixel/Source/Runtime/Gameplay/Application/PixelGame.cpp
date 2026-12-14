@@ -31,7 +31,7 @@ PixelGame::PixelGame(pixel::SessionMode mode, std::unique_ptr<pixel::llm::LLM> m
       Model(model ? std::move(model) : std::make_unique<pixel::llm::PseudoLLM>()),
       ArtAssets(AssetLoader::LoadContentFile),
       DebugUI(mode != pixel::SessionMode::Temporary || Session.GetPlayerProfile().ShowsDevelopmentPanels()),
-      Text(std::make_shared<pixel::ui::NativeText>(AxiomPath::GetProjectRoot() / "Content")), Input(Session, Camera, Presentation, UI, Menu, {
+      Text(std::make_shared<pixel::ui::NativeText>(AxiomPath::GetProjectRoot() / "Content")), Input(Session, Camera, Presentation, UI, Menu, FormulaConfig, {
           [] { GAxiom->RequestClose(); },
           [this] { DebugUI.Toggle(); }, [this] { DebugUI.ToggleFormulaEditor(); }, [] {
               std::array<int, 2> size{};
@@ -98,19 +98,19 @@ void PixelGame::Initialize() {
     Input.ResetView();
     if (auto *ui = GAxiom->GetDebugUI()) {
         // The native modal owns input while visible. Debug windows retain their
-        // visibility settings, but do not paint or capture input over the menu.
+        // visibility settings, but do not paint or capture input over native modals.
         GAxiom->Engine->GetInput()->SetCaptureCallbacks({
             .LatestEventId = [] { return ImguiManager::LatestInputEventId(); },
             .State = [this, ui] {
-                const InputCaptureState capture{.Keyboard = !Menu.IsOpen() && ImguiManager::WantsKeyboardCapture(),
-                    .Mouse = !Menu.IsOpen() && ImguiManager::WantsMouseCapture(),
+                const InputCaptureState capture{.Keyboard = !NativeModalOpen() && ImguiManager::WantsKeyboardCapture(),
+                    .Mouse = !NativeModalOpen() && ImguiManager::WantsMouseCapture(),
                     .ProcessedEventId = ui->ProcessedInputEventId()};
                 if (capture.Mouse)
                     Input.ClearMouseInputState();
                 return capture;
             }});
         ui->SetFrameContent([this] {
-            if (Menu.IsOpen()) return;
+            if (NativeModalOpen()) return;
             if (const auto mode = DebugUI.Draw(Session, Camera, Presentation, Input, Performance, WorldWill, UI))
                 SetControlMode(*mode);
         });
@@ -125,10 +125,12 @@ void PixelGame::Destroy() {
 
 void PixelGame::FrameBegin() {
     Menu.SetUIScale(UI.GetUIScale());
+    FormulaConfig.SetUIScale(UI.GetUIScale());
     DebugUI.ApplyUIScale(UI.GetUIScale());
     ProfileSimulation = Diagnostics && Diagnostics->IsCollecting();
     ObservationViews.AdvanceServiceFrame();
     Session.BeginFrame();
+    FormulaConfig.Refresh(Session, UI.HeldItem());
     Input.RefreshActionFeedback();
     WorldWill.Service();
     std::array<int, 2> size{};

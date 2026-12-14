@@ -2645,6 +2645,30 @@ void InventoryUIGpu() {
         {pixel::ui::GameMenuLayout::Width, pixel::ui::GameMenuLayout::Height, pixel::ui::GameMenuLayout::Placement});
     input->OnKeyEvent(Key::KEY_ESCAPE, 0, ButtonAction::ACTION_PRESS, Mod{});
     Require(!input->IsGameMenuOpen(), "second Escape did not close the native menu");
+    using FormulaLayout = pixel::ui::FormulaConfigLayout;
+    auto *platform = app.Engine->GetPlatform();
+    const auto key = [&](int code) {
+        platform->OnKeyButtonCallback(code, 0, GLFW_PRESS, 0);
+        platform->OnKeyButtonCallback(code, 0, GLFW_RELEASE, 0);
+        token = Draw(app);
+    };
+    input->SetUIScale(1.5f);
+    key(GLFW_KEY_C);
+    auto &config = input->GetFormulaConfig();
+    Require(config.IsOpen(), "C did not open the formula configuration without ImGui");
+    key(GLFW_KEY_3);
+    key(GLFW_KEY_RIGHT);
+    key(GLFW_KEY_ENTER);
+    const auto *stick = inventory.FindInstance(session.PlayerInventory(), heldStick);
+    const pixel::FormulaConfiguration volley{pixel::FormulaPattern::Volley, {4, 30}};
+    Require(stick && pixel::ReadFormulaConfiguration(*stick->Formula) == volley
+            && session.GetFormulaRuntime().Stats().Roots == 0, "native configuration did not equip the volley without casting");
+    for (int i = 0; i < 4; ++i) token = Draw(app);
+    app.Engine->GetRHI()->WaitIdle();
+    VerifyCanvasComposite(*app.Engine, policy->SceneColor(token.Slot), config.Paint(),
+        "formula-config.ppm", {{.35f, .35f, .35f, 1}}, {FormulaLayout::Width, FormulaLayout::Height, FormulaLayout::Placement});
+    key(GLFW_KEY_ESCAPE);
+    Require(!config.IsOpen() && !input->IsGameMenuOpen(), "Escape did not close only formula configuration");
     Draw(app);
     app.Shutdown();
     std::cout << "Native inventory GPU passed: held stick, production publication, Tab/Escape, frame slots, pixel-exact canvas, transparency and post-tint isolation\n";
