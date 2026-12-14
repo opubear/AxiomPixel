@@ -14,16 +14,15 @@ namespace will { class WorldWill; }
 // Owns panel visibility and style; simulation and presentation remain authoritative.
 class PixelDebugUI {
   public:
-    explicit PixelDebugUI(bool visible = true) : Visible(visible) { FormulaEditor.Visible = visible; }
+    explicit PixelDebugUI(bool visible = true) : Visible(visible), FormulaEditor(visible) {}
     void Toggle() { Visible = !Visible; }
-    void ToggleFormulaEditor() { FormulaEditor.Visible = !FormulaEditor.Visible; }
+    void ToggleFormulaEditor() { FormulaEditor.Toggle(); }
     void ApplyUIScale(float scale);
     // Mode changes return to GameInput through the application's lifecycle adapter.
     std::optional<ControlMode> Draw(GameSession &session, GameCamera &camera,
                                     GamePresentation &presentation, GameInput &input,
                                     performance::GameProfiler &performance, will::WorldWill &worldWill, ui::InventoryUI &ui);
   private:
-    std::string ItemStatus;
     bool Visible = true;
     FormulaDebugUI FormulaEditor;
     std::array<int64_t, 2> ActionCell{520, 512};

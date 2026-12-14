@@ -10,13 +10,6 @@
 
 namespace pixel {
 namespace {
-void DrawCommit(const api::GameplayObservation &gameplay) {
-    ImGui::TextDisabled("Frame: epoch %llu / tick %llu / revision %llu",
-        static_cast<unsigned long long>(gameplay.Stamp.WorldEpoch),
-        static_cast<unsigned long long>(gameplay.Stamp.Tick),
-        static_cast<unsigned long long>(gameplay.Stamp.Revision));
-}
-
 const char *ProcessPhaseName(api::ProcessPhase phase) {
     switch (phase) {
     case api::ProcessPhase::Ready: return "ready";
@@ -58,38 +51,31 @@ void DrawInventory(const GamePresentation &presentation) {
         ImGui::TextDisabled("Waiting for a committed frame.");
         return;
     }
-    DrawCommit(*published);
-    for (const auto &inventory : published->Inventories) {
-        if (inventory.DeviceId)
-            ImGui::Text("Device #%llu fuel: %u / %u", static_cast<unsigned long long>(inventory.DeviceId),
-                        inventory.Quantity, inventory.Capacity);
-        else
-            ImGui::Text("Player inventory: %u / %u", inventory.Quantity, inventory.Capacity);
-        ImGui::TextDisabled("Container #%llu v%llu; owner #%llu",
-            static_cast<unsigned long long>(inventory.ContainerId), static_cast<unsigned long long>(inventory.Version),
-            static_cast<unsigned long long>(inventory.OwnerActor));
-        if (inventory.Stacks.empty())
-            ImGui::TextDisabled("Empty");
-        for (const auto &stack : inventory.Stacks) {
-            std::string name(items::Definition(items::ItemId(stack.ItemId)).Name);
-            std::replace(name.begin(), name.end(), '_', ' ');
+    const auto inventory = std::find_if(published->Inventories.begin(), published->Inventories.end(),
+                                       [](const auto &entry) { return !entry.DeviceId; });
+    if (inventory == published->Inventories.end())
+        return;
+    ImGui::Text("Player inventory: %u / %u", inventory->Quantity, inventory->Capacity);
+    for (const auto &stack : inventory->Stacks) {
+        std::string name(items::Definition(items::ItemId(stack.ItemId)).Name);
+        std::replace(name.begin(), name.end(), '_', ' ');
+        if (stack.Reserved)
             ImGui::BulletText("%s: %u (%u reserved)", name.c_str(), stack.Quantity, stack.Reserved);
-        }
+        else
+            ImGui::BulletText("%s: %u", name.c_str(), stack.Quantity);
     }
 }
 
-void DrawProgramsAndFields(const GamePresentation &presentation) {
-    if (!ImGui::CollapsingHeader("Programs and fields"))
+void DrawFieldSources(const GamePresentation &presentation) {
+    if (!ImGui::CollapsingHeader("Field sources"))
         return;
     const auto &published = presentation.PublishedGameplay();
     if (!published) {
         ImGui::TextDisabled("Waiting for a committed frame.");
         return;
     }
-    DrawCommit(*published);
-    ImGui::Text("Programs: %zu; field sources: %zu", published->Processes.size(), published->FieldSources.size());
-    for (const auto &process : published->Processes)
-        DrawProcess(process);
+    if (published->FieldSources.empty())
+        ImGui::TextDisabled("No field sources");
     for (const auto &source : published->FieldSources)
         DrawFieldSource(source);
 }
@@ -101,9 +87,7 @@ void DrawDevices(GameSession &session, GamePresentation &presentation, GameInput
     bool placement = input.IsDevicePlacementEnabled();
     if (ImGui::Checkbox("Place devices with left click (B)", &placement))
         input.SetDevicePlacementEnabled(placement);
-    ImGui::TextUnformatted("Force emitter: 2 x 2 cells, right-side output port");
-    ImGui::TextUnformatted("Build: 4 stone + 2 copper ore; 1 coal / 30 active ticks");
-    ImGui::TextWrapped("F1: local force direction | Right click: enable/disable; Shift+right: recycle");
+    ImGui::TextDisabled("Force emitter: 4 stone + 2 copper ore");
     const auto &published = presentation.PublishedGameplay();
     if (!published) {
         ImGui::TextDisabled("Waiting for a committed frame.");
@@ -119,7 +103,6 @@ void DrawDevices(GameSession &session, GamePresentation &presentation, GameInput
             pendingPlacement.reset();
         }
     }
-    DrawCommit(gameplay);
     const auto findSelected = [&] {
         return std::find_if(gameplay.Devices.begin(), gameplay.Devices.end(),
                             [&](const auto &device) { return device.Ref.Id == selected; });
@@ -197,9 +180,8 @@ void DrawDevicePlacement(const GameSession &session, const GameInput &input) {
     ImGui::SetNextWindowPos({16, ImGui::GetIO().DisplaySize.y - 16}, ImGuiCond_Always, {0, 1});
     if (ImGui::Begin("Device placement", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing)) {
-        ImGui::TextUnformatted("DEVICE PLACEMENT (B to exit)");
-        ImGui::TextWrapped("Left click: force emitter | Cost: 4 stone + 2 copper ore");
-        ImGui::TextWrapped("Right click device: enable/disable | Shift+right: recycle");
+        ImGui::TextUnformatted("Left click to place a force emitter (B to exit)");
+        ImGui::TextDisabled("Cost: 4 stone + 2 copper ore");
         if (const auto *receipt = session.LastAction(NativeCaller::Input))
             ImGui::TextWrapped("%s: %s", receipt->Queued() ? "Queued" : receipt->Applied() ? "Applied" : "Rejected", receipt->Message.c_str());
     }
@@ -207,7 +189,7 @@ void DrawDevicePlacement(const GameSession &session, const GameInput &input) {
 }
 
 void DrawActions(GameSession &session, std::array<int64_t, 2> &cell) {
-    if (!ImGui::CollapsingHeader("Game actions"))
+    if (!ImGui::CollapsingHeader("Terrain tools"))
         return;
     ImGui::InputScalar("Cell X", ImGuiDataType_S64, &cell[0]);
     ImGui::InputScalar("Cell Y", ImGuiDataType_S64, &cell[1]);
@@ -217,18 +199,13 @@ void DrawActions(GameSession &session, std::array<int64_t, 2> &cell) {
     ImGui::SameLine();
     if (ImGui::Button("Place dirt"))
         session.Execute(NativeCaller::Debug, api::PlaceMaterial{target});
-    if (ImGui::Button("Test workbench formula at cell centre"))
-        session.Execute(NativeCaller::Debug, api::ActivateProgram{session.AppliedProgram(), {target, {.5, .5}}});
-    for (const auto caller : {NativeCaller::Input, NativeCaller::Debug}) {
-        if (const auto *receipt = session.LastAction(caller))
-            ImGui::TextWrapped("%s #%llu: %s %s", caller == NativeCaller::Input ? "Input" : "Debug",
-                static_cast<unsigned long long>(receipt->Key.Sequence), receipt->Queued() ? "Queued" : receipt->Applied() ? "Applied" : "Rejected",
-                receipt->Message.c_str());
-    }
+    if (const auto *receipt = session.LastAction(NativeCaller::Debug))
+        ImGui::TextWrapped("%s %s", receipt->Queued() ? "Queued" : receipt->Applied() ? "Applied" : "Rejected",
+                          receipt->Message.c_str());
 }
 
 void DrawGeneration(GameSession &session) {
-    if (!ImGui::CollapsingHeader("World generation", ImGuiTreeNodeFlags_DefaultOpen))
+    if (!ImGui::CollapsingHeader("World generation"))
         return;
     const auto &current = session.GetGenerationSettings();
     ImGui::Text("Current: %s v%u; seed %llu", GeneratorName(current.Kind), current.Version, static_cast<unsigned long long>(current.Seed));
@@ -249,12 +226,11 @@ void DrawGeneration(GameSession &session) {
 }
 
 void DrawCalendar(GameSession &session) {
-    if (!ImGui::CollapsingHeader("Day / night and seasons", ImGuiTreeNodeFlags_DefaultOpen)) return;
+    if (!ImGui::CollapsingHeader("Day / night and seasons")) return;
     const auto calendar = session.GetCalendar().Snapshot();
     auto state = session.GetCalendar().State();
     ImGui::Text("Year %llu / %s %u / %02u:%02u (%s)", static_cast<unsigned long long>(calendar.Year),
         SeasonName(calendar.CurrentSeason), calendar.DayOfSeason, calendar.Hour, calendar.Minute, DayPhaseName(calendar.Phase));
-    ImGui::Text("Sunrise %.1f h / sunset %.1f h", calendar.SunriseHour, calendar.SunsetHour);
     ImGui::BeginDisabled(!session.IsReady() || session.GetWorld().GetEnvironment().IsWaitingForBudget());
     bool changed = false;
     float hour = float(calendar.DayProgress * 24);
@@ -300,7 +276,6 @@ void DrawCalendar(GameSession &session) {
         if (!result.Succeeded()) ImGui::TextWrapped("%s", result.Message.c_str());
     }
     ImGui::EndDisabled();
-    ImGui::TextDisabled("Calendar speed changes light and seasons only. Game pause freezes time.");
 }
 
 void DrawEnvironment(GameSession &session, GamePresentation &presentation) {
@@ -309,15 +284,15 @@ void DrawEnvironment(GameSession &session, GamePresentation &presentation) {
         ImGui::BeginDisabled(!session.IsReady());
         ImGui::BeginDisabled(!session.CanEditWorld());
         const auto bounds = World.GetWindBounds();
-        ImGui::TextUnformatted("Wind covers the entire player simulation window.");
         ImGui::Text("Wind coverage: %u x %u cells", bounds.Width, bounds.Height);
         int selected = int(session.GetSelectedWindStrategy());
         if (ImGui::Combo("Wind strategy", &selected, "Coarse NS\0Pixel reference (1:1)\0Procedural + obstacles\0Coarse NS + local model\0Adaptive NS (CPU prototype)\0LBM D2Q9 (CPU prototype)\0Empty (no wind)\0")) {
             session.Execute(NativeCaller::Debug, api::SelectWindStrategy{api::WindKind(selected)});
         }
-        if (session.GetSelectedWindStrategy() == WindStrategyKind::Empty)
-            ImGui::TextDisabled("No wind simulation.");
         ImGui::EndDisabled();
+        bool fieldView = presentation.DisplayMode == GridDisplayMode::ForceField;
+        if (ImGui::Checkbox("Field direction view (F1)", &fieldView))
+            presentation.DisplayMode = fieldView ? GridDisplayMode::ForceField : GridDisplayMode::Materials;
         if (const auto *streamer = World.GetStreamer()) {
             if (World.GetEnvironment().IsWaitingForBudget())
                 ImGui::TextWrapped("Simulation is waiting for world storage budget.");
@@ -334,22 +309,16 @@ void DrawEnvironment(GameSession &session, GamePresentation &presentation) {
         if (World.WindDiagnostics().UsesReference()) {
             const auto &report = World.WindDiagnostics().GetReference().GetReport();
             ImGui::Text("Divergence RMS: %.3g (%s)", report.RmsDivergence, report.Converged ? "converged" : "NOT converged");
-            ImGui::TextDisabled("CPU reference: use single steps for large worlds.");
         }
         if (const auto *adaptive = World.WindDiagnostics().GetAdaptive()) {
             const auto &report = adaptive->GetReport();
             ImGui::Text("Leaves: %zu; face divergence RMS: %.3g (%s)", adaptive->GetLeafCount(), report.RmsDivergence, report.Converged ? "converged" : "NOT converged");
-            ImGui::TextDisabled("First-order CPU prototype; use single steps.");
         }
         if (const auto *lbm = World.WindDiagnostics().GetLbm()) {
             const auto &report = lbm->GetReport();
             ImGui::Text("Density: %.3g..%.3g; stabilizations: %llu", report.MinDensity, report.MaxDensity, static_cast<unsigned long long>(report.Stabilizations));
             ImGui::Text("Effective viscosity: %.3g", report.EffectiveViscosity);
-            ImGui::TextDisabled("Weakly compressible CPU prototype; use single steps.");
         }
-        bool fieldView = presentation.DisplayMode == GridDisplayMode::ForceField;
-        if (ImGui::Checkbox("Field direction view (F1)", &fieldView))
-            presentation.DisplayMode = fieldView ? GridDisplayMode::ForceField : GridDisplayMode::Materials;
         ImGui::EndDisabled();
     }
 }
@@ -358,12 +327,31 @@ void DrawWindAppearance(GamePresentation &presentation) {
         int mode = int(presentation.WindVisual.Mode);
         if (ImGui::Combo("Visualization", &mode, "Off\0Short trails\0Air refraction\0"))
             presentation.WindVisual.Mode = WindVisualMode(mode);
-        ImGui::SliderFloat("Visibility", &presentation.WindVisual.Opacity, 0.f, 1.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SliderFloat("Refraction", &presentation.WindVisual.RefractionPixels, 0.f, 12.f, "%.1f px", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SliderFloat("Flow motion", &presentation.WindVisual.MotionScale, 0.f, 2.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::TextDisabled("Appearance only; wind physics is unchanged.");
-        ImGui::TextDisabled("Select a wind strategy to compare. F3: explore.");
+        if (presentation.WindVisual.Mode != WindVisualMode::Off) {
+            ImGui::SliderFloat("Visibility", &presentation.WindVisual.Opacity, 0.f, 1.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            if (presentation.WindVisual.Mode == WindVisualMode::AirRefraction)
+                ImGui::SliderFloat("Refraction", &presentation.WindVisual.RefractionPixels, 0.f, 12.f, "%.1f px", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SliderFloat("Flow motion", &presentation.WindVisual.MotionScale, 0.f, 2.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        }
     }
+}
+
+void DrawDisplay(GameCamera &camera, ui::InventoryUI &ui) {
+    if (!ImGui::CollapsingHeader("Display scale"))
+        return;
+    float sceneScale = camera.GetSceneScale();
+    if (ImGui::SliderFloat("SceneScale", &sceneScale, MinimumSceneScale, MaximumSceneScale, "%.2fx", ImGuiSliderFlags_AlwaysClamp))
+        camera.SetSceneScale(sceneScale);
+    float uiScale = ui.GetUIScale();
+    if (ImGui::SliderFloat("UIScale", &uiScale, ui::MinimumUIScale, ui::MaximumUIScale, "%.2fx", ImGuiSliderFlags_AlwaysClamp))
+        ui.SetUIScale(uiScale);
+    if (ImGui::Button("Reset display scales")) {
+        camera.SetSceneScale(1);
+        ui.SetUIScale(1);
+    }
+    float followRate = float(camera.GetCamera().GetFollowRate());
+    if (ImGui::SliderFloat("Camera follow rate", &followRate, .5f, 20.f, "%.1f /s", ImGuiSliderFlags_AlwaysClamp))
+        camera.GetCamera().SetFollowRate(followRate);
 }
 } // namespace
 void PixelDebugUI::ApplyUIScale(float scale) {
@@ -413,62 +401,34 @@ std::optional<ControlMode> PixelDebugUI::Draw(GameSession &session, GameCamera &
                                std::max(1.f, ImGui::GetIO().DisplaySize.y - 32)};
         ImGui::SetNextWindowSizeConstraints({std::min(300 * scale, available.x), std::min(120 * scale, available.y)}, available);
         if (ImGui::Begin("Pixel Debug", &Visible, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
-            if (ImGui::CollapsingHeader("Display scale")) {
-                float sceneScale = camera.GetSceneScale();
-                if (ImGui::SliderFloat("SceneScale", &sceneScale, MinimumSceneScale, MaximumSceneScale, "%.2fx", ImGuiSliderFlags_AlwaysClamp))
-                    camera.SetSceneScale(sceneScale);
-                float uiScale = ui.GetUIScale();
-                if (ImGui::SliderFloat("UIScale", &uiScale, ui::MinimumUIScale, ui::MaximumUIScale, "%.2fx", ImGuiSliderFlags_AlwaysClamp))
-                    ui.SetUIScale(uiScale);
-                if (ImGui::Button("Reset display scales")) {
-                    camera.SetSceneScale(1);
-                    ui.SetUIScale(1);
-                }
-                const auto size = camera.GetFramebufferSize();
-                const float metersPerPixel = .5f / camera.GetView().CellSizePixels[0];
-                ImGui::Text("Visible world: %.1f x %.1f m", size[0] * metersPerPixel, size[1] * metersPerPixel);
-            }
             ImGui::BeginDisabled(!session.IsReady());
             bool paused = session.IsPaused();
             if (ImGui::Checkbox("Pause game", &paused))
                 session.Control(NativeCaller::Debug, api::SetPaused{paused});
-            if (paused) {
-                ImGui::TextDisabled("World logic is frozen; F3 debug camera remains available.");
-                if (ImGui::Button("Step game 1/60 second"))
-                    session.Control(NativeCaller::Debug, api::StepSimulation{});
-            }
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!paused);
+            if (ImGui::Button("Step game 1/60 second"))
+                session.Control(NativeCaller::Debug, api::StepSimulation{});
             ImGui::EndDisabled();
-            DrawGeneration(session);
-            ImGui::BeginDisabled(!session.CanEditWorld());
-            if (ImGui::Button("Drop wooden stick")) {
-                const auto dropped = session.DropWoodenStick(NativeCaller::Debug);
-                ItemStatus = dropped.Succeeded() ? "Wooden stick dropped to your right. Walk near it to pick it up." : dropped.Message;
-            }
             ImGui::EndDisabled();
-            if (!ItemStatus.empty()) ImGui::TextWrapped("%s", ItemStatus.c_str());
-            if (ImGui::Button("Formula presets")) FormulaEditor.ShowPresets();
-            DrawForceGardenUI(session, presentation, worldWill, GardenUI, ui.HeldItem());
-            int brush = int(input.GetElementBrush());
-            if (ImGui::Combo("Element brush (Shift+1-4)", &brush, "Normal tool\0Water\0Steam\0Fire\0"))
-                input.SetElementBrush(ElementBrush(brush));
-            if (brush != 0)
-                ImGui::TextWrapped("Left click the world to spawn a radius-4 disk in empty cells. 1 restores the normal tool.");
-            DrawActions(session, ActionCell);
-            DrawInventory(presentation);
-            DrawDevices(session, presentation, input, DeviceCell, SelectedDevice, PendingDevicePlacement);
-            DrawProgramsAndFields(presentation);
-            DrawCalendar(session);
-            DrawEnvironment(session, presentation);
-            DrawWindAppearance(presentation);
-            ImGui::Checkbox("Formula editor (F4)", &FormulaEditor.Visible);
+
             bool debugCamera = mode == ControlMode::DebugCamera;
             if (ImGui::Checkbox("Free debug camera (F3)", &debugCamera))
                 requestedMode = debugCamera ? ControlMode::DebugCamera : ControlMode::Standard;
-            ImGui::TextUnformatted(debugCamera ? "DEBUG: WASD camera; +/- zoom; PageDown region" : "STANDARD: A/D move; Space jump; camera follows");
-            float followRate = float(camera.GetCamera().GetFollowRate());
-            if (ImGui::SliderFloat("Camera follow rate", &followRate, 0.5f, 20.f, "%.1f /s", ImGuiSliderFlags_AlwaysClamp))
-                camera.GetCamera().SetFollowRate(followRate);
-            ImGui::TextDisabled("F2: debug panel; F4: Formula Editor; T: tint");
+            int brush = int(input.GetElementBrush());
+            if (ImGui::Combo("Element brush (Shift+1-4)", &brush, "Normal tool\0Water\0Steam\0Fire\0"))
+                input.SetElementBrush(ElementBrush(brush));
+            ImGui::Separator();
+            DrawEnvironment(session, presentation);
+            DrawWindAppearance(presentation);
+            DrawCalendar(session);
+            DrawGeneration(session);
+            DrawDisplay(camera, ui);
+            DrawDevices(session, presentation, input, DeviceCell, SelectedDevice, PendingDevicePlacement);
+            DrawForceGardenUI(session, presentation, worldWill, GardenUI, ui.HeldItem());
+            DrawActions(session, ActionCell);
+            DrawInventory(presentation);
+            DrawFieldSources(presentation);
             performance.DrawUI();
         }
         ImGui::End();

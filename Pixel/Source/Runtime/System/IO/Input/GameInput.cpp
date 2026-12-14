@@ -377,7 +377,8 @@ const char *GameInput::ControlsDescription() {
            "left click acts immediately, hold to repeat every 0.1s (brush paints, device tool builds, stick casts, blocks place in front, torch on aimed ground); "
            "right click pick up torch, Shift+right click light or extinguish it; F4 Drop wooden stick, approach to pick up; "
            "B toggle device placement (4 stone + 2 copper ore); right click device enable/disable, otherwise mine; Shift+right click device recycle; "
-           "A/D move; Space jump/swim up; F3 debug camera (WASD pan); +/- zoom; F1 force-field view; F2 Debug UI; F4 Formula Editor; "
+           "A/D move; Space jump/swim up; F3 debug camera (WASD pan); +/- zoom; C configure held stick formula; "
+           "F1 force-field view; F2 Debug UI; F4 Formula Editor; "
            "T tint; PageDown next region; R new world with selected generator; Escape close guide/inventory or toggle game menu; Quit game in menu exits";
 }
 } // namespace pixel

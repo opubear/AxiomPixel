@@ -6,9 +6,9 @@
 
 ## 使用与范围
 
-F4 的 Formula Editor 展开 **Process source**，点击 **Load three-pulse draft → Compile process → Apply process**。装载后普通左键由玩家朝鼠标施放（右键现在用于开采）；展开 **Process: three carriers**，**Start natural source / Start fixed fixture** 在玩家附近装配另外两种承载者。三者使用同一个不可变产物：发球、等待命中、命中后挖掘、等待30活动步，重复三次。取消暂停或单步推进，Clear running 统一清理。两种固定承载者仅为 M3 CPU 夹具与调试样例，没有实体外观、放置占用、设备网络或真实物品库存。
+游戏内模板、F4 源码编辑和测试入口见[当前编辑合同](../../Docs/Architecture/FormulaComposition.md#编辑版本与存档)。三脉冲示例由玩家、天然来源和固定夹具共用，发球、等待命中、命中后挖掘、等待 30 活动步，重复三次。两种固定承载者是 CPU 夹具和调试样例，无实体外观、放置占用、设备网络或物品库存。
 
-默认玩家、推力设备、育圃晶体和援助程序已采用 formula/2；F4 保留源码 Compile/Apply，另有五套预设的 Equip preset 装载入口。Load applied process 恢复当前源码；已有实例保留原程序版本。源码编辑与状态DTO见[合同](FormulaStateAndEditing.md)。真实Device与Intervention沿用同一ProcessHost。
+默认玩家、推力设备、育圃晶体和援助程序已采用 formula/2，真实 Device 与 Intervention 沿用同一 ProcessHost。状态 DTO 及兼容语义见[状态合同](FormulaStateAndEditing.md)。
 
 `GameSession::ApplyProcess` 安装独立编译产物；已有 `ActivateProgram` 动作负责玩家激活、请求去重、发射起点和来源事实。`StartProcessFixture`、`CancelProcessCarrier`、`WakeProcessCarrier` 是仅供原生 Debug/Driver 装配使用的安全边界入口；玩家输入和外部语言不能提交自报的权限、主体或资源配置。全局暂停或预算等待期间以上修改均被拒绝。过程资源编号为2，会话版本递增，投影、弹体和事实使用同一身份。完整源码身份仍由实例保留的 ProgramArtifact 管理，LLMView 不开放配方源码。
 
