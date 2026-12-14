@@ -47,7 +47,7 @@ uint64_t PublicationCapacity(WorldRect region) {
     return CommittedWorldView::CapacityFor(region) + memory::PageBuffer<uint32_t>::AllocationBytes(cells) * 2 + regions * 512 + 2048
         + render::LightingCache::CapacityFor(region)
         + 2 * api::GameplayObservation::MaximumRetainedBytes
-        + items::Inventory::MaximumInstancesPerContainer * DroppedItemDrawParts * sizeof(ItemDraw)
+        + MaximumItemDraws * sizeof(ItemDraw)
         + MaximumBiomeDecorationParts * sizeof(DecorationDraw)
         + Actors::MaximumCount * ((TrainingDummyDrawParts + 2) * sizeof(ActorDraw) + sizeof(MonsterDraw));
 }
@@ -125,7 +125,7 @@ std::function<void(WorldGridFrame &)> GamePresentation::CreateFramePublisher(Gam
         const uint64_t capacity = cells * 8 + regions * 512 + 2048 + render::LightingCache::CapacityFor(region)
             + Actors::MaximumCount * ((TrainingDummyDrawParts + 2) * sizeof(ActorDraw) + sizeof(MonsterDraw))
             + snapshot->Gameplay().RetainedBytes() + (GameplayFrame ? GameplayFrame->RetainedBytes() : 0)
-            + items::Inventory::MaximumInstancesPerContainer * DroppedItemDrawParts * sizeof(ItemDraw)
+            + MaximumItemDraws * sizeof(ItemDraw)
             + MaximumBiomeDecorationParts * sizeof(DecorationDraw);
         const bool resizing = frame.GetWidth() != region.Width || frame.GetHeight() != region.Height;
         if (!session.ReserveFrameStorage(&frame, capacity, resizing)) return;

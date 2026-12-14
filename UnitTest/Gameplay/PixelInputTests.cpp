@@ -24,8 +24,9 @@ struct Fixture {
     pixel::ui::InventoryUI UI;
     std::array<int, 2> Framebuffer{800, 600};
     pixel::ui::GameMenuUI Menu;
+    pixel::ui::FormulaConfigUI FormulaConfig;
     int QuitRequests = 0, PanelToggles = 0, EditorToggles = 0;
-    pixel::GameInput Input{Session, Camera, Presentation, UI, Menu, {
+    pixel::GameInput Input{Session, Camera, Presentation, UI, Menu, FormulaConfig, {
         [this] { ++QuitRequests; },
         [this] { ++PanelToggles; }, [this] { ++EditorToggles; }, [this] { return Framebuffer; }}};
     explicit Fixture(pixel::items::PlayerProfile profile = {}, pixel::SessionMode mode = pixel::SessionMode::Finite)
@@ -193,8 +194,7 @@ void PendingResetKeepsView() {
 }
 void MouseEditing() {
     Fixture f;
-    Require(f.Session.Execute(pixel::NativeCaller::Driver, pixel::api::MineRegion{{520, 512}, {}}).Applied(),
-            "mouse fixture needs one soil item");
+    pixel::testing::SessionAccess::GivePlayerItems(f.Session, {{pixel::items::ItemId::Soil, 1}});
     auto &world = pixel::testing::SessionAccess::World(f.Session);
     f.Camera.GetCamera().SetWorldPosition(pixel::WorldPosition::FromCells(100, 100));
     f.Camera.SetFramebufferSize({1600, 1200});
@@ -600,26 +600,26 @@ void CrystalForegroundInput() {
     const auto rightClick = [&](Mod mods = {}) {
         f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_RIGHT, ButtonAction::ACTION_PRESS, int(mods), pointer);
     };
-    const auto collected = [&](items::ItemId item) {
+    const auto materialResult = [&] {
         const auto *receipt = f.Session.LastAction(NativeCaller::Input);
         const auto *result = receipt ? std::get_if<api::MaterialResult>(&receipt->Result) : nullptr;
-        return result && result->Target == clicked && result->Collected == items::ItemAmount{item, 1};
+        Require(result && result->Target == clicked, "unexpected foreground material action");
+        return *result;
     };
     auto &world = testing::SessionAccess::World(f.Session);
     world.SetCell(clicked.X, clicked.Y, {CellTypeId::Stone});
     rightClick();
-    Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::Air && collected(items::ItemId::Stone),
+    Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::Air && materialResult().Dropped == items::ItemAmount{items::ItemId::Stone, 1},
             "crystal intercepted foreground mining");
 
     world.SetCell(clicked.X, clicked.Y, {CellTypeId::LitTorch});
     rightClick(Mod::MOD_SHIFT);
     Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::UnlitTorch, "crystal intercepted torch toggle");
     rightClick();
-    Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::Air && collected(items::ItemId::Torch),
+    Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::Air && materialResult().Collected == items::ItemAmount{items::ItemId::Torch, 1},
             "crystal intercepted torch pickup");
 
-    for (int x = 516; x < 530; ++x)
-        Require(f.Session.Execute(NativeCaller::Input, api::MineRegion{{x, surface + 2}, {}}).Applied(), "emitter stock missing");
+    testing::SessionAccess::GivePlayerItems(f.Session, {{items::ItemId::Stone, 4}, {items::ItemId::CopperOre, 2}, {items::ItemId::Coal, 8}});
     Require(f.Session.Execute(NativeCaller::Input, api::PlaceDevice{clicked}).Applied(), "foreground emitter setup failed");
     rightClick(Mod::MOD_CONTROL);
     Require(f.Session.GetDevices().Snapshot().front().Fuel == 8, "crystal intercepted emitter supply");
@@ -717,7 +717,12 @@ void OrdinaryGardenTrail() {
     frame();
     f.Input.RefreshActionFeedback();
     Require(f.UI.Read().GuideReceipt == "InsufficientItems", "missing cost did not surface");
-    for (int x = 516; x < 530; ++x) click(x, y + 2, MouseButton::MOUSE_BUTTON_RIGHT);
+    for (int depth = 0; depth <= 2; ++depth)
+        for (int x = 516; x < 530; ++x)
+            click(x, y + depth, MouseButton::MOUSE_BUTTON_RIGHT);
+    Require(f.UI.Read().GuideReceiptKey == "Dropped", "mining receipt did not describe the loose resource");
+    walk(517);
+    walk(528);
     f.KeyEvent(Key::KEY_TAB);
     f.KeyEvent(Key::KEY_TAB);
     Require(!f.UI.IsExpanded() && !f.UI.Read().GuideOpen, "checking stock did not close the guide");
@@ -849,6 +854,99 @@ void ElementBrushInput() {
             "holding the element brush must paint at the current pointer");
 }
 
+void ConfigureHeldFormulaFromGame() {
+    using namespace pixel;
+    using Layout = ui::FormulaConfigLayout;
+    Fixture f;
+    f.KeyEvent(Key::KEY_C);
+    Require(f.FormulaConfig.IsOpen(), "formula config did not open without a stick");
+    const auto emptyStamp = f.Session.CurrentCommit();
+    f.KeyEvent(Key::KEY_ENTER);
+    Require(f.Session.CurrentCommit() == emptyStamp, "formula config applied without a stick");
+    f.KeyEvent(Key::KEY_ESCAPE);
+    Require(!f.FormulaConfig.IsOpen() && !f.Menu.IsOpen(), "Escape did not close only formula config");
+
+    f.HoldStick();
+    const auto held = f.UI.HeldItem();
+    Require(held.has_value(), "test has no held stick");
+    auto &inventory = testing::SessionAccess::Inventory(f.Session);
+    items::ItemRef other;
+    Require(inventory.CreateStick(inventory.Reference(f.Session.PlayerInventory()), DefaultPlayerProcess(), other)
+        == items::Result::Applied, "second stick fixture failed");
+    const auto find = [&](items::ItemRef item) { return inventory.FindInstance(f.Session.PlayerInventory(), item); };
+    const auto original = *find(*held);
+    const auto otherOriginal = *find(other);
+    f.KeyEvent(Key::KEY_D);
+    f.KeyEvent(Key::KEY_SPACE);
+    f.KeyEvent(Key::KEY_C);
+    f.KeyEvent(Key::KEY_2);
+    f.KeyEvent(Key::KEY_RIGHT);
+    const auto input = f.Input.ConsumePlayerInput();
+    Require(input.Horizontal == 0 && !input.Jump && f.UI.HeldItem() == held,
+            "formula config passed through movement, jump or slot selection");
+    const MousePointerState outside{{780, 570}, {800, 600}, {800, 600}};
+    for (auto button : {MouseButton::MOUSE_BUTTON_LEFT, MouseButton::MOUSE_BUTTON_RIGHT})
+        f.Input.OnMouseButtonEvent(button, ButtonAction::ACTION_PRESS, 0, outside);
+    f.Input.UpdateHeldMouse(.2f);
+    Require(!f.Session.LastAction(NativeCaller::Input) && *find(*held) == original,
+            "modal click or unconfirmed edits changed the world");
+    f.KeyEvent(Key::KEY_ESCAPE);
+    Require(*find(*held) == original, "closing applied the draft");
+
+    f.KeyEvent(Key::KEY_C);
+    f.KeyEvent(Key::KEY_2);
+    f.KeyEvent(Key::KEY_RIGHT);
+    f.FormulaConfig.SetUIScale(1.5f);
+    const auto bounds = Layout::Placement({1600, 1200}, 1.5f);
+    const auto point = [&](ui::Rect rect) {
+        return MousePointerState{{(bounds.X + (rect.X + rect.Width / 2) * bounds.Width / Layout::Width) / 2,
+                                  (bounds.Y + (rect.Y + rect.Height / 2) * bounds.Height / Layout::Height) / 2},
+                                 {800, 600}, {1600, 1200}};
+    };
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, point(Layout::ApplyButton()));
+    const FormulaConfiguration mining{FormulaPattern::Mining, {3, 40}};
+    Require(find(*held)->FormulaVersion == original.FormulaVersion + 1
+                && ReadFormulaConfiguration(*find(*held)->Formula) == mining && *find(other) == otherOriginal,
+            "scaled apply did not install the chosen parameters on only the held stick");
+    Require(!f.Session.LastAction(NativeCaller::Input) && f.Session.GetFormulaRuntime().Stats().Roots == 0,
+            "applying a configuration cast a formula");
+    const auto applied = *find(*held);
+    f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_LEFT, ButtonAction::ACTION_PRESS, 0, point(Layout::CloseButton()));
+    f.KeyEvent(Key::KEY_C);
+    f.KeyEvent(Key::KEY_ENTER);
+    Require(*find(*held) == applied, "reopening lost the applied configuration or incremented its version");
+
+    f.KeyEvent(Key::KEY_LEFT);
+    f.Session.Control(NativeCaller::Driver, api::SetPaused{true});
+    f.KeyEvent(Key::KEY_ENTER);
+    Require(*find(*held) == applied, "a paused world accepted formula changes");
+    f.Session.Control(NativeCaller::Driver, api::SetPaused{false});
+    Require(bool(f.Session.ApplyHeldProcess(NativeCaller::Debug, *held, DefaultPlayerProcess())),
+            "could not simulate an external edit");
+    f.KeyEvent(Key::KEY_ENTER);
+    Require(find(*held)->Formula->Identity() == DefaultPlayerProcess().Identity(), "stale draft replaced a newer program");
+    const auto epoch = f.Session.WorldEpoch();
+    const auto version = find(*held)->FormulaVersion;
+    Require(f.Session.ConfigureHeldFormula(epoch + 1, *held, version, mining).Rejection == api::Reason::StaleEpoch
+                && f.Session.ConfigureHeldFormula(epoch, *held, version - 1, mining).Rejection == api::Reason::StaleProgram
+                && f.Session.ConfigureHeldFormula(epoch, *held, version, {FormulaPattern::Mining, {4, 40}}).Rejection
+                    == api::Reason::InvalidProgram,
+            "configuration accepted a stale target or an out-of-range parameter");
+
+    for (const auto &pattern : FormulaPatterns()) {
+        auto minimum = pattern.Defaults();
+        auto maximum = minimum;
+        for (size_t i = 0; i < pattern.Parameters.size(); ++i) {
+            minimum.Values[i] = pattern.Parameters[i].Minimum;
+            maximum.Values[i] = pattern.Parameters[i].Maximum;
+        }
+        for (auto settings : {minimum, pattern.Defaults(), maximum}) {
+            const auto program = BuildConfiguredFormula(settings);
+            Require(program && ReadFormulaConfiguration(*program) == settings, "a supported pattern did not compile and decode");
+        }
+    }
+}
+
 } // namespace
 int main() {
     try {
@@ -871,6 +969,7 @@ int main() {
         OrdinaryGardenTrail();
         InventoryInput();
         GameMenuBlocksGameplay();
+        ConfigureHeldFormulaFromGame();
         ElementBrushInput();
         std::cout << "Pixel input behavior passed\n";
     } catch (const std::exception &error) {

@@ -340,7 +340,7 @@ void SessionOccupancyAndPublication() {
     const auto blocked = session.Execute(NativeCaller::Driver, api::PlaceMaterial{{100, 101}});
     Require(blocked.Rejection == api::Reason::Blocked && session.CurrentCommit() == before, "placing material ignored resident occupancy");
     actors.Remove(resident);
-    Require(session.Execute(NativeCaller::Driver, api::MineRegion{{520, 512}, {}}).Applied(), "fixture mining failed");
+    testing::SessionAccess::GivePlayerItems(session, {{items::ItemId::Soil, 1}});
     Require(session.Execute(NativeCaller::Driver, api::PlaceMaterial{{100, 101}}).Applied(), "removed actor still blocks placement");
     const auto destination = WorldPosition::FromCells(513.125, 508);
     testing::SessionAccess::SetPlayerPosition(session, destination);

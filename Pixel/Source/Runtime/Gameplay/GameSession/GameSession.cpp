@@ -352,7 +352,7 @@ void GameSession::TickSimulation(float duration, PlayerInput input) {
         if (!GameWorld.StepEnvironment(Simulation.Time())) break;
         // Intent belongs to this successful step; pending retries never touch actors.
         Characters.Step(GameWorld.ReadState(), stepInput);
-        PickUpNearbyItems();
+        StepDroppedItems();
         if (GetPlayer()) GameWorld.SetSimulationFocus(GetPlayer()->GetWorldPosition());
         Formulas.Step(GameWorld);
         std::vector<FormulaEffectRecord> effects(Formulas.LastEffects().begin(), Formulas.LastEffects().end());
@@ -415,7 +415,7 @@ void GameSession::ReplacingWorld() {
     PlayerBag = Inventory.Create(items::PlayerProfile::BagCapacity);
     GroundBag = Inventory.Create(items::Inventory::MaximumInstancesPerContainer);
     DroppedItems.clear();
-    Formulas.BindPlayerInventory(Inventory, PlayerBag);
+    Formulas.BindPlayerDrops(DroppedItems);
     LastAim = {1, 0};
     FormulaError.clear();
     Characters.Clear();

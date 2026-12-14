@@ -1,5 +1,6 @@
 #include "Dev/Debug/Performance/FrameProfiler.h"
 #include "WorldGridFrame.h"
+#include "ItemFrame.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -177,7 +178,7 @@ void ValidateWorldGridFrame(const WorldGridFrameView &frame, uint32_t layers, ui
         validateShape(draw.CenterRadius, draw.Color);
     for (const auto &draw : frame.ActorDraws)
         validateShape(draw.CenterRadius, draw.Color);
-    if (frame.ItemDraws.size() > 63) throw std::invalid_argument("too many item draws");
+    if (frame.ItemDraws.size() > pixel::MaximumItemDraws) throw std::invalid_argument("too many item draws");
     for (const auto &draw : frame.ItemDraws)
         validateShape(draw.CenterRadius, draw.Color);
     if (frame.DecorationDraws.size() > 256) throw std::invalid_argument("too many biome decoration draws");

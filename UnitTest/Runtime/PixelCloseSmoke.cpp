@@ -141,10 +141,7 @@ void GameMenuEditingCapture() {
     auto *debug = ImGui::FindWindowByName("Pixel Debug");
     Require(editor && editor->Active && debug && debug->Active, "default debug panels were not visible");
 
-    // Keep the production text field visible and activate the real widget.
-    // Input and frame callbacks remain those installed by PixelGame.
-    editor->StateStorage.SetInt(editor->GetID("Formula presets"), 0);
-    editor->StateStorage.SetInt(editor->GetID("Process source"), 1);
+    // Activate the production text field. Input dispatch remains PixelGame's.
     ImGui::FocusWindow(editor);
     const auto textId = editor->GetID("Process text");
     ImGui::ActivateItemByID(textId);

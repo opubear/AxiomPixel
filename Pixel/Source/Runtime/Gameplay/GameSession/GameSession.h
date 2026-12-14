@@ -24,6 +24,7 @@
 
 namespace pixel {
 class SessionStore;
+struct FormulaConfiguration;
 struct SessionSaveData;
 struct GameplaySaveData;
 struct CheckpointMetrics {
@@ -79,6 +80,8 @@ class GameSession : public api::WorldWillHost {
     }
     ApplyProgramResult ApplyProcess(NativeCaller caller, const formula::process::ProgramArtifact &program);
     ApplyProgramResult ApplyHeldProcess(NativeCaller caller, items::ItemRef item, const formula::process::ProgramArtifact &program);
+    ApplyProgramResult ConfigureHeldFormula(uint64_t epoch, items::ItemRef item, uint64_t version,
+                                            const FormulaConfiguration &configuration);
     ApplyProgramResult CopyGardenFormula(uint64_t epoch, api::Cell source, std::optional<items::ItemRef> held, uint64_t version);
     api::ControlReceipt DropWoodenStick(NativeCaller caller);
     const std::vector<items::DroppedItem> &GetDroppedItems() const { return DroppedItems; }
@@ -162,7 +165,7 @@ class GameSession : public api::WorldWillHost {
     api::ActionReceipt Dispatch(const api::Action &action, api::RequestKey request);
     api::Reason ActivateAt(WorldPosition target, api::RequestKey request, const items::ItemInstance *item = nullptr);
     api::ActionReceipt UseHeldItem(const api::UseHeldItem &action, api::RequestKey request);
-    void PickUpNearbyItems();
+    void StepDroppedItems();
     void RenewActionSessions();
     api::Reason AuthorizeAction(api::CallerSessionId caller, const api::Action &action) const;
     api::ActionReceipt InstallIntervention(const api::InstallIntervention &action, api::RequestKey request);

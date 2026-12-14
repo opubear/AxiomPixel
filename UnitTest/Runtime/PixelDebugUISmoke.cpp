@@ -222,7 +222,7 @@ void CheckDevicesPanel(Axiom &app, PixelGame &game) {
         return ControlPoint(app, label, "Pixel Debug", nullptr, "Devices");
     };
     auto *window = ImGui::FindWindowByName("Pixel Debug");
-    window->StateStorage.SetInt(window->GetID("Game actions"), 0);
+    window->StateStorage.SetInt(window->GetID("Terrain tools"), 0);
     window->StateStorage.SetInt(window->GetID("Environment"), 0);
     window->StateStorage.SetInt(window->GetID("Wind appearance"), 0);
     window->StateStorage.SetInt(window->GetID("Inventory"), 1);
@@ -377,8 +377,7 @@ void RunPixelDebugUISmoke() {
     app.Initialize();
     app.Begin();
     auto &world = pixel::testing::SessionAccess::World(pixel->GetSession());
-    Require(pixel::testing::SessionAccess::ExecuteAndStep(pixel->GetSession(), pixel::NativeCaller::Driver, pixel::api::MineRegion{{520, 512}, {}}).Applied(),
-            "UI capture fixture could not obtain soil");
+    pixel::testing::SessionAccess::GivePlayerItems(pixel->GetSession(), {{pixel::items::ItemId::Soil, 1}});
     const auto inventoryBefore = pixel->GetSession().GetInventory().Inspect(pixel->GetSession().PlayerInventory());
     Draw(app, 3);
     auto *formulaWindow = ImGui::FindWindowByName("Formula Editor");
@@ -467,20 +466,22 @@ void RunPixelDebugUISmoke() {
     debugWindow->StateStorage.SetInt(debugWindow->GetID("World generation"), 0);
     debugWindow->StateStorage.SetInt(debugWindow->GetID("Environment"), 0);
     debugWindow->StateStorage.SetInt(debugWindow->GetID("Wind appearance"), 0);
-    debugWindow->StateStorage.SetInt(debugWindow->GetID("Game actions"), 1);
+    debugWindow->StateStorage.SetInt(debugWindow->GetID("Terrain tools"), 1);
     Draw(app, 2);
     Click(app, ControlPoint(app, "Mine cell"));
     const auto *mined = pixel->GetSession().LastAction(pixel::NativeCaller::Debug);
     Require(mined && mined->Applied() && std::get<pixel::api::MaterialResult>(mined->Result).Changed == 1 &&
-                world.GetCell(520, 512).Type == pixel::CellTypeId::Air,
+                world.GetCell(520, 512).Type == pixel::CellTypeId::Air &&
+                pixel->GetSession().GetDroppedItems().size() == 1,
             "production Debug mining did not use the action port");
+    pixel::testing::SessionAccess::GivePlayerItems(pixel->GetSession(), {{pixel::items::ItemId::Soil, 1}});
     Click(app, ControlPoint(app, "Place dirt"));
     Require(pixel->GetSession().LastAction(pixel::NativeCaller::Debug)->Applied() &&
                 world.GetCell(520, 512).Type == pixel::CellTypeId::Dirt &&
                 pixel->GetSession().GetInventory().Inspect(pixel->GetSession().PlayerInventory()).Quantity == 0,
             "production Debug placement did not use the action port");
     CheckDevicesPanel(app, *pixel);
-    debugWindow->StateStorage.SetInt(debugWindow->GetID("Game actions"), 0);
+    debugWindow->StateStorage.SetInt(debugWindow->GetID("Terrain tools"), 0);
     debugWindow->StateStorage.SetInt(debugWindow->GetID("Environment"), 1);
     Draw(app, 2);
     const auto oldGeneration = engine.GetRHI()->GetSwapchainGeneration();
@@ -526,6 +527,7 @@ void RunPixelCalendarUISmoke() {
     session.Control(pixel::NativeCaller::Driver, pixel::api::SetPaused{true});
     PixelSmokeApplication app(std::move(game), {true});
     app.Initialize(); app.Begin(); Draw(app, 3);
+    Click(app, ControlPoint(app, "Day / night and seasons"));
     Click(app, ControlPoint(app, "Midnight"));
     Require(session.GetCalendar().Snapshot().Hour == 0, "midnight button did not set calendar");
     Click(app, ControlPoint(app, "Noon"));
@@ -647,7 +649,7 @@ void CheckGardenReplacementMode(pixel::SessionMode mode) {
     }
     auto *window = ImGui::FindWindowByName("Pixel Debug");
     Require(window && window->Active, "F2 failed to open the debug panel");
-    for (const char *group : {"World generation", "Environment", "Wind appearance", "Game actions", "Devices"})
+    for (const char *group : {"World generation", "Environment", "Wind appearance", "Terrain tools", "Devices"})
         window->StateStorage.SetInt(window->GetID(group), 0);
     window->StateStorage.SetInt(window->GetID("Force garden"), 1);
     const bool persistent = session.IsPersistent();
@@ -697,7 +699,7 @@ void RunPixelGardenUISmoke() {
     auto *editor = ImGui::FindWindowByName("Formula Editor");
     editor->Collapsed = true;
     auto *window = ImGui::FindWindowByName("Pixel Debug");
-    for (const char *header : {"World generation", "Environment", "Wind appearance", "Game actions", "Devices"})
+    for (const char *header : {"World generation", "Environment", "Wind appearance", "Terrain tools", "Devices"})
         window->StateStorage.SetInt(window->GetID(header), 0);
     window->StateStorage.SetInt(window->GetID("Force garden"), 1);
     Draw(app, 2);
@@ -722,10 +724,13 @@ void RunPixelGardenUISmoke() {
     Require(!pixel->GetUI().HeldItem() && session.GetFormulaRuntime().ActiveProcess().Identity() == globalProgram,
             "garden Apply changed the workbench program without a held stick");
     const auto emptyText = CaptureUiText(app);
-    RequireUiText(emptyText.find("Use Drop wooden stick") != std::string::npos,
+    RequireUiText(emptyText.find("Use Drop wooden stick in F4") != std::string::npos,
             "garden UI did not explain how to obtain a stick", emptyText);
-    Require(session.DropWoodenStick(pixel::NativeCaller::Debug).Succeeded(), "garden UI stick fixture failed");
+    ImGui::FindWindowByName("Formula Editor")->Collapsed = false;
+    Draw(app, 2);
+    Click(app, ControlPoint(app, "Drop wooden stick", "Formula Editor"));
     for (int step = 0; step < 12; ++step) session.Tick(1.f / 60, {1, false});
+    for (int step = 0; step < 40 && !session.GetDroppedItems().empty(); ++step) session.Tick(1.f / 60, {});
     Draw(app, 3);
     const auto held = pixel->GetUI().HeldItem();
     Require(held.has_value(), "garden UI did not select the picked-up stick");
@@ -791,8 +796,11 @@ void RunPixelGardenUISmoke() {
     for (int64_t x = 516; x < 538; ++x)
         Require(world.GetCell(x, surface + 2).Type == pixel::CellTypeId::Air,
                 "garden supply button did not mine the actual deposit row");
-    Require(session.GetInventory().Inspect(session.PlayerInventory()).Quantity == 22,
-            "garden mining did not collect the finite construction and fuel stock");
+    Require(session.GetInventory().Inspect(session.PlayerInventory()).Quantity == 0
+            && std::ranges::count_if(session.GetDroppedItems(), &pixel::items::DroppedItem::IsResource) == 22,
+            "garden mining did not release the finite construction and fuel stock as drops");
+    pixel::testing::SessionAccess::GivePlayerItems(session, {{pixel::items::ItemId::Stone, 4},
+        {pixel::items::ItemId::CopperOre, 2}, {pixel::items::ItemId::Coal, 16}});
     Click(app, ControlPoint(app, "Build home emitter"));
     Require(session.GetDevices().Count() == 1 && session.GetInventory().Inspect(session.PlayerInventory()).Quantity == 16,
             "garden emitter construction did not consume four stone and two copper ore");
@@ -833,7 +841,7 @@ void RunPixelGardenAidUISmoke() {
     Draw(app, 3);
     ImGui::FindWindowByName("Formula Editor")->Collapsed = true;
     auto *window = ImGui::FindWindowByName("Pixel Debug");
-    for (const char *header : {"World generation", "Environment", "Wind appearance", "Game actions", "Devices"})
+    for (const char *header : {"World generation", "Environment", "Wind appearance", "Terrain tools", "Devices"})
         window->StateStorage.SetInt(window->GetID(header), 0);
     window->StateStorage.SetInt(window->GetID("Force garden"), 1);
     Draw(app, 2);
@@ -842,7 +850,7 @@ void RunPixelGardenAidUISmoke() {
         return *pixel->GetPresentation().PublishedGameplay();
     };
     Click(app, ControlPoint(app, "Replace world with force garden"));
-    Click(app, ControlPoint(app, "Mine build materials"));
+    pixel::testing::SessionAccess::GivePlayerItems(session, {{pixel::items::ItemId::Stone, 4}, {pixel::items::ItemId::CopperOre, 2}});
     Click(app, ControlPoint(app, "Build home emitter"));
     Click(app, ControlPoint(app, "Install home protection"));
     Require(observation().Protections.size() == 1 && !observation().Protections.front().Active &&
@@ -937,25 +945,16 @@ void ExerciseFormulaPresets(PixelSmokeApplication &app, PixelGame &game) {
     auto *editor = ImGui::FindWindowByName("Formula Editor");
     SendKey(app, GLFW_KEY_F2, true);
     SendKey(app, GLFW_KEY_F2, false);
-    Click(app, ControlPoint(app, "Formula presets"));
-    Require(editor->Active && !editor->Collapsed, "debug menu did not reveal the preset panel");
-    editor->StateStorage.SetInt(editor->GetID("Process: three carriers"), 0);
+    SendKey(app, GLFW_KEY_F4, true); SendKey(app, GLFW_KEY_F4, false);
+    SendKey(app, GLFW_KEY_F4, true); SendKey(app, GLFW_KEY_F4, false);
+    Require(editor->Active && !editor->Collapsed, "F4 did not reveal the source editor");
+    editor->StateStorage.SetInt(editor->GetID("Test fixtures"), 0);
     Draw(app, 2);
     const auto held = *game.GetUI().HeldItem();
     const auto stick = [&]() -> const pixel::items::ItemInstance & { return *session.GetInventory().FindInstance(session.PlayerInventory(), held); };
-    const auto beforeLoad = stick().FormulaVersion;
-    Click(app, ControlPoint(app, "Load preset source", "Formula Editor"));
-    Click(app, ControlPoint(app, "Compile process", "Formula Editor"));
-    Require(stick().FormulaVersion == beforeLoad && runtime.Stats().Roots == 0,
-        "loading/compiling a preset started a world effect");
-    Click(app, ControlPoint(app, "Apply process", "Formula Editor"));
-    Require(stick().Formula->Source() == pixel::FormulaPresets()[0].Source,
-        "preset source was not loaded into the real editor");
-    editor->StateStorage.SetInt(editor->GetID("Process source"), 0);
-    Draw(app, 2);
-
     for (size_t index = 0; index < pixel::FormulaPresets().size(); ++index) {
-        Click(app, ControlPoint(app, "Preset", "Formula Editor"));
+        const auto version = stick().FormulaVersion;
+        Click(app, ControlPoint(app, "Load example", "Formula Editor"));
         const auto &popups = ImGui::GetCurrentContext()->OpenPopupStack;
         Require(!popups.empty() && popups.back().Window, "preset selector did not open");
         const auto *popup = popups.back().Window;
@@ -963,7 +962,9 @@ void ExerciseFormulaPresets(PixelSmokeApplication &app, PixelGame &game) {
         const float text = ImGui::GetFontSize();
         Click(app, {popup->Pos.x + style.WindowPadding.x + 30,
             popup->Pos.y + style.WindowPadding.y + index * (text + style.ItemSpacing.y) + text * .5f});
-        Click(app, ControlPoint(app, "Equip preset", "Formula Editor"));
+        Require(stick().FormulaVersion == version && runtime.Stats().Roots == 0,
+                "loading an example applied or cast it");
+        Click(app, ControlPoint(app, "Apply to stick", "Formula Editor"));
         const auto &preset = pixel::FormulaPresets()[index];
         const auto player = session.GetActors().PlayerSnapshot()->Id;
         const auto &equipment = stick();
@@ -1025,17 +1026,26 @@ void RunPixelFormulaUISmoke() {
     SendKey(app, GLFW_KEY_F4, false);
     Require(!editor->Active && ImGui::FindWindowByName("Pixel Debug")->Active,
             "F4 must hide only Formula Editor");
-    Click(app, ControlPoint(app, "Drop wooden stick"));
-    auto &session = pixel->GetSession();
-    Require(session.GetDroppedItems().size() == 1 && session.GetInventory().Inspect(session.PlayerInventory()).Quantity == 0,
-            "F2 did not drop a real wooden stick into the world");
+    const auto debugText = CaptureUiText(app);
+    RequireUiText(debugText.find("Drop wooden stick") == std::string::npos,
+                  "F2 still contains the wooden stick drop control", debugText);
     SendKey(app, GLFW_KEY_F2, true);
     SendKey(app, GLFW_KEY_F2, false);
     Require(!editor->Active && !ImGui::FindWindowByName("Pixel Debug")->Active,
             "F2 must not reopen a hidden Formula Editor");
+    SendKey(app, GLFW_KEY_F4, true);
+    SendKey(app, GLFW_KEY_F4, false);
+    Click(app, ControlPoint(app, "Drop wooden stick", "Formula Editor"));
+    auto &session = pixel->GetSession();
+    Require(session.GetDroppedItems().size() == 1 && session.GetInventory().Inspect(session.PlayerInventory()).Quantity == 0
+                && !ImGui::FindWindowByName("Pixel Debug")->Active,
+            "F4 did not drop a real wooden stick with F2 hidden");
+    SendKey(app, GLFW_KEY_F4, true);
+    SendKey(app, GLFW_KEY_F4, false);
     SendKey(app, GLFW_KEY_D, true);
     for (int i = 0; i < 12; ++i) pixel->Tick(1.f / 60);
     SendKey(app, GLFW_KEY_D, false);
+    for (int i = 0; i < 40 && !session.GetDroppedItems().empty(); ++i) pixel->Tick(1.f / 60);
     Draw(app, 3);
     Require(session.GetDroppedItems().empty() && pixel->GetUI().HeldItem().has_value(),
             "walking to the dropped stick did not pick it up and select its quick slot");
@@ -1051,10 +1061,11 @@ void RunPixelFormulaUISmoke() {
     SendKey(app, GLFW_KEY_F4, false);
     Require(editor->Active && !ImGui::FindWindowByName("Pixel Debug")->Active,
             "F4 must reopen Formula Editor while Pixel Debug stays hidden");
+    Click(app, ControlPoint(app, "Test fixtures", "Formula Editor"));
     Click(app, ControlPoint(app, "Clear running", "Formula Editor"));
     Require(runtime.Projectiles().empty() && runtime.Stats().Pending == 0, "Clear running retained active or delayed work");
 
-    editor->StateStorage.SetInt(editor->GetID("Process source"), 1);
+    editor->StateStorage.SetInt(editor->GetID("Test fixtures"), 0);
     Draw(app, 2);
     const auto enterProcess = [&](const char *source) {
         Click(app, ControlPoint(app, "Process text", "Formula Editor"));
@@ -1071,9 +1082,9 @@ void RunPixelFormulaUISmoke() {
     };
     enterProcess("formula 2; fn shot(damage: number) -> action = bolt(damage, speed(0), ticks(100)); run shot(3);");
     const auto previousVersion = stick().FormulaVersion;
-    Click(app, ControlPoint(app, "Compile process", "Formula Editor"));
-    Require(stick().FormulaVersion == previousVersion, "Compile published a draft before Apply");
-    Click(app, ControlPoint(app, "Apply process", "Formula Editor"));
+    Click(app, ControlPoint(app, "Check source", "Formula Editor"));
+    Require(stick().FormulaVersion == previousVersion, "Check source published a draft before Apply");
+    Click(app, ControlPoint(app, "Apply to stick", "Formula Editor"));
     Require(pixel::items::ItemProgram(stick()).ResourceId != 2 && stick().FormulaVersion == previousVersion + 1,
         "process editor did not publish its compiled source");
     const auto activateProcess = [&] {
@@ -1088,12 +1099,11 @@ void RunPixelFormulaUISmoke() {
     Require(runtime.Projectiles().size() == 1 && runtime.Projectiles()[0].Damage == 3, "left-click did not use edited process");
     const auto oldProcessVersion = runtime.Projectiles()[0].Version;
     enterProcess("formula 2; run delay(cells(1), nothing());");
-    Click(app, ControlPoint(app, "Compile process", "Formula Editor"));
+    Click(app, ControlPoint(app, "Apply to stick", "Formula Editor"));
     Require(stick().FormulaVersion == oldProcessVersion && stick().Formula->Source().find("shot(3)") != std::string_view::npos,
         "invalid draft changed the published process");
     enterProcess("formula 2; fn shot(damage: number) -> action = bolt(damage, speed(0), ticks(100)); run shot(9);");
-    Click(app, ControlPoint(app, "Compile process", "Formula Editor"));
-    Click(app, ControlPoint(app, "Apply process", "Formula Editor"));
+    Click(app, ControlPoint(app, "Apply to stick", "Formula Editor"));
     Require(runtime.Projectiles().size() == 1 && runtime.Projectiles()[0].Version == oldProcessVersion,
         "process Apply replaced an existing instance");
     activateProcess();
@@ -1107,7 +1117,7 @@ void RunPixelFormulaUISmoke() {
     pixel->GetUI().SelectQuickSlot(heldSlot);
     Draw(app, 2);
     editor = ImGui::FindWindowByName("Formula Editor");
-    editor->StateStorage.SetInt(editor->GetID("Process: three carriers"), 1);
+    editor->StateStorage.SetInt(editor->GetID("Test fixtures"), 1);
     Draw(app, 2);
     Click(app, ControlPoint(app, "Start actor attachment", "Formula Editor"));
     const auto attached = runtime.InspectProcesses();
@@ -1130,5 +1140,5 @@ void RunPixelFormulaUISmoke() {
     Require(CopyWorldCells(pixel::testing::SessionAccess::World(pixel->GetSession())) == worldBefore, "Formula UI source editing changed world cells");
     ExerciseFormulaPresets(app, *pixel);
     app.Shutdown();
-    std::cout << "Formula ImGui passed: F2 stick drop/pickup/left use, per-item compile/Apply, invalid draft, version isolation, Actor attachment/follow/clear, five presets/load/run/stop/wake, right capture and F2/F4\n";
+    std::cout << "Formula ImGui passed: F4 stick drop/pickup/left use, per-item compile/Apply, invalid draft, version isolation, Actor attachment/follow/clear, five presets/load/run/stop/wake, right capture and F2/F4\n";
 }

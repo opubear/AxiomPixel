@@ -7,7 +7,7 @@
 | 总览｜游戏文档总入口 | `workspace:Docs/GameDesign/README.md` | 现行：游戏愿景、六个系统、普通玩家育圃入口、产品状态与技术合同 | |
 | 总览｜Pixel 游戏设计总纲 | `workspace:Docs/GameDesign/GameDesignVision.md` | 设计方向：核心愿景、流程、构式调用逻辑、统一函数组合与世界绑定、家园及世界意志的设计取舍 | |
 | 总览｜文档分类与维护规则 | `context:GlobalDoc/DocumentationGovernance.md` | 现行：文档分层、状态词、功能变更同步、历史清理和本轮整理记录 | |
-| 总览｜产品现状与待办 | `context:GlobalDoc/ProductStatus.md` | 现行：普通玩家育圃试玩、成熟后的成长候选、临时会话和长期进度决策条件 | |
+| 总览｜产品现状与待办 | `context:GlobalDoc/ProductStatus.md` | 现行：普通玩家育圃试玩、开采掉落和拾取、成长与长期进度候选 | |
 | 系统·世界｜世界、环境与地区生态 | `context:GlobalDoc/SystemsWorld.md` | 现行：Natural v3环境流体与岩浆、完整窗口风场、地区生态、昼夜四季与转换消息 | |
 | 系统·世界｜世界生成与自然材质实现 | `context:GlobalDoc/WorldGenerationImplementation.md` | 兼容：Natural v1与旧生成实现；当前默认v3见BiomeWorldGeneration | |
 | 系统·世界｜有归属的持续FieldSource | `context:GlobalDoc/FieldSources.md` | 现行：持续来源、严格加速度上限、宿主转换、区域冻结与归属持久化 | |
@@ -17,23 +17,23 @@
 | 系统·角色｜角色、怪物与战斗 | `context:GlobalDoc/SystemsActors.md` | 现行：玩家与Actor、八类怪物、命中死亡复活、地区休眠及成长缺口 | |
 | 系统·角色｜Actors身份与地形边界 | `context:GlobalDoc/Actors.md` | 现行：Actor 身份、组件与生命周期，木棍和角色状态恢复及 Release 查找基线 | |
 | 系统·角色｜怪物内容与运行时 | `workspace:Docs/Monsters.md` | 现行：怪物生命周期、Gameplay v7 兼容、局部精灵混合、帧槽资源及 0–24 只怪物计时 | |
-| 系统·构式物品｜构式、资源与背包 | `context:GlobalDoc/SystemsFormulaItems.md` | 现行：初始物品、拾取木棍、晶体构式复制与施放、左键长按、火把与库存 | |
+| 系统·构式物品｜构式、资源与背包 | `context:GlobalDoc/SystemsFormulaItems.md` | 现行：原生构式配置、F4调试、晶体复制、施放、开采一格掉落一件及通用吸引拾取 | |
 | 系统·构式物品｜构式系统（Formula System） | `workspace:Docs/GameDesign/FormulaSystem.md` | 现行：函数组合与世界绑定设计；formula/2已实现范围和后续能力边界 | 当前设计入口；formula/2已实现，process/1兼容 |
 | 系统·构式物品｜独立构式语言使用说明 | `workspace:Pixel/Source/Runtime/System/Formula/README.md` | 现行：System下独立DSL语法、CLI示例和构建测试入口；游戏通过Gameplay适配层接入 | 独立CLI与游戏适配并存 |
 | 系统·构式物品｜构式过程语言v1与有界运行时 | `context:GlobalDoc/FormulaProcessRuntime.md` | 兼容：process/1编译与有界执行基础；当前formula/2差异见FormulaComposition | |
 | 系统·构式物品｜FormulaBridge与程序承载者 | `context:GlobalDoc/FormulaBridge.md` | 现行：宿主基础与process/1兼容；formula/2绑定、伤害和保存见组合合同 | |
-| 系统·构式物品｜构式程序状态与编辑合同 | `context:GlobalDoc/FormulaStateAndEditing.md` | 现行：木棍独立程序版本与F4编辑、工作台兼容、临时游戏与草稿保存边界 | |
-| 系统·构式物品｜物品库存与开采资源合同 | `context:GlobalDoc/Items.md` | 现行：角色初始背包、会话默认值、快捷键继承与覆盖、物品身份、容量预留和恢复 | |
-| 系统·构式物品｜构式函数组合与世界绑定实现 | `workspace:Docs/Architecture/FormulaComposition.md` | 现行：formula/2函数、木棍承载与方向转换；场源上限舍入及process/1兼容 | |
-| 系统·构式物品｜背包装备与自动拾取系统设计 | `workspace:Docs/GameDesign/InventoryAndEquipmentDesign.md` | 设计提案：50格与通用装备；现有木棍拾取、7＋42展示与统一使用 | |
-| 系统·构式物品｜原生背包与快捷栏UI | `context:GlobalDoc/NativeInventoryUI.md` | 现行：背包和育圃指南、启动语言与切换、存储诊断显示、字体排版和缩放命中 | |
-| 系统·家园｜设备、家园与会话进度 | `context:GlobalDoc/SystemsHome.md` | 现行：普通玩家建造、供煤、花床成长，以及场景替换和临时会话进度 | |
+| 系统·构式物品｜构式程序状态与保存兼容 | `context:GlobalDoc/FormulaStateAndEditing.md` | 现行：木棍程序版本、状态格式和保存边界；旧编辑流程及验收为历史 | |
+| 系统·构式物品｜物品库存与开采资源合同 | `context:GlobalDoc/Items.md` | 现行：每格开采掉落一个对应物品，拾取容量和去重、库存预留与初始背包 | |
+| 系统·构式物品｜构式函数组合与世界绑定实现 | `workspace:Docs/Architecture/FormulaComposition.md` | 现行：原生配置、F4掉落木棍与源码编辑、formula/2函数与绑定、版本化保存及process/1兼容 | |
+| 系统·构式物品｜背包装备与自动拾取系统设计 | `workspace:Docs/GameDesign/InventoryAndEquipmentDesign.md` | 设计提案：50格和通用装备；开采物理掉落与拾取已实现，基线为历史 | |
+| 系统·构式物品｜原生背包与快捷栏UI | `context:GlobalDoc/NativeInventoryUI.md` | 现行：快捷栏、背包、育圃指南、共享双语字体与缩放命中 | |
+| 系统·家园｜设备、家园与会话进度 | `context:GlobalDoc/SystemsHome.md` | 现行：育圃入口、矿带掉落拾取、设备建造与供煤、花床成长 | |
 | 系统·家园｜会话保存边界与旧档迁移 | `workspace:Docs/Architecture/SessionSaveBoundary.md` | 现行：保存退出、world.meta v7、Gameplay v7 与旧外层格式兼容 | |
 | 系统·家园｜设备放置端口与最小工作状态 | `context:GlobalDoc/Devices.md` | 现行：原生入口建造与供煤、设备启停、运行冻结、同帧观测和持久化 | |
 | 系统·家园｜区域活动与设备程序冻结恢复 | `context:GlobalDoc/RegionActivity.md` | 现行：M4.5本地活动时间与身份续接；M4.6磁盘恢复另见Checkpoints | |
-| 系统·家园｜游戏检查点与恢复 | `context:GlobalDoc/Checkpoints.md` | 现行：Gameplay v7 分域载荷、v1–v6 外层兼容、跨域提交与损坏恢复边界 | |
-| 系统·家园｜设备库存与持续程序观测 | `context:GlobalDoc/GameplayObservation.md` | 现行：M4.7统一提交投影、库存授权与分页、设备状态与场源UI及验证 | |
-| 系统·家园｜可保存的力场育圃贯穿场景 | `context:GlobalDoc/ForceGarden.md` | 现行：育圃建造、晶体启用和前景右键优先级、构式与供煤、花床成长及会话替换 | |
+| 系统·家园｜游戏检查点与恢复 | `context:GlobalDoc/Checkpoints.md` | 现行：Gameplay v7、HandheldItems 2 掉落运动存档、旧版本兼容和归属检查 | |
+| 系统·家园｜设备库存与持续程序观测 | `context:GlobalDoc/GameplayObservation.md` | 现行：统一提交投影、库存授权及分页、设备状态和场源调试 | |
+| 系统·家园｜可保存的力场育圃贯穿场景 | `context:GlobalDoc/ForceGarden.md` | 现行：晶体观察复制、挖矿拾取、设备与供煤、花床成长及会话替换 | |
 | 系统·世界意志｜知识、世界意志与自主权 | `context:GlobalDoc/SystemsWorldWill.md` | 现行：授权观察、离线祈祷、排队执行、来源档案与保护撤销；网络未接入 | |
 | 系统·世界意志｜有界领域观测与提交事实 | `context:GlobalDoc/ObservationProjection.md` | 现行：M2投影与事实；M4.7加入同提交设备库存程序和场源值 | |
 | 系统·世界意志｜LLMView只读查询与离线贯穿样例 | `context:GlobalDoc/LLMView.md` | 现行：授权冻结分页与JSON；M4.7库存设备、M5.1知识历史和来源摘要 | |
@@ -44,10 +44,10 @@
 | 系统·世界意志｜模型接口与祈祷交互 | `context:GlobalDoc/ModelServiceIntegration.md` | 现行：祈祷受理与动作终态、历史 Ready 恢复、模型注入与离线运行 | |
 | 系统·世界意志｜LLM抽象与随机PseudoLLM | `context:GlobalDoc/LLMAndPseudoLLM.md` | 现行：独立模型生命周期、共用决策API、随机函数组合兜底及验证边界 | |
 | 系统·世界意志｜BehaviorDSL必要性与有限决策图实验 | `workspace:Docs/Architecture/BehaviorDecisionExperiment.md` | 现行：M6.1同场景表达、诊断和成本对照；暂缓持久DSL的依据与重启门槛 | |
-| 系统·呈现｜画面、交互与内容资产 | `context:GlobalDoc/SystemsPresentation.md` | 现行：光照与怪物合成、原生画布与启动语言、左键长按与输入捕获、诊断与音效探查 | |
+| 系统·呈现｜画面、交互与内容资产 | `context:GlobalDoc/SystemsPresentation.md` | 现行：场景合成、原生构式和背包、双语字体、键鼠捕获及F2/F4工具 | |
 | 系统·呈现｜游戏美术清单与资源缓存 | `workspace:Docs/ArtAssetIntegration.md` | 现行：人物朝向与锚点镜像、Content 清单、共享缓存与 GPU 上传、运行时资源恢复 | |
 | 工程｜分块、四叉树与流式世界 | `workspace:Docs/WorldRepresentation.md` | 现行：分块与流式预算、七种风场与只读诊断、呈现帧预约结算及释放 | |
-| 工程｜统一游戏动作与会话控制入口 | `workspace:Docs/Architecture/GameActions.md` | 现行：手持使用、左键长按、动作队列与权限、风策略、暂停与持久会话 | |
+| 工程｜统一游戏动作与会话控制入口 | `workspace:Docs/Architecture/GameActions.md` | 现行：开采掉落回执、手持使用、F2地形工具、动作队列与权限和保存 | |
 | 工程｜固定步协调与完整提交 | `workspace:Docs/Architecture/SimulationCommits.md` | 现行：固定步与预算重试、WorldBuffers只读双缓冲、观测按需导出及GPU交接边界 | |
 | 工程｜正常关闭请求与最终释放 | `workspace:Docs/Architecture/CloseRequests.md` | 现行：双语菜单、UI 倍率与命中、关闭保存失败的可恢复反馈 | |
 | 工程｜Core Allocator与容器后端的Pixel接入 | `context:GlobalDoc/CoreAllocatorAndContainers.md` | 现行：模板后端与实例资源选择、区块和scratch寿命、当前专项验证及限制 | |
@@ -117,7 +117,7 @@
 | 历史｜游戏愿景模块化架构总验收 | `context:GlobalDoc/GameplayArchitectureAcceptance.md` | 历史：六阶段29项任务的组合合同、CPU与GPU/AET验证、独立审查及范围限制 | |
 | 历史｜Performance引擎迁移验收 | `workspace:Docs/DiagnosticsMigration.md` | 历史：通用诊断边界、PerfTest与纳秒trace、静态动态库及原生窗口验收结果 | |
 | 历史｜Natural v1固定生成参数 | `workspace:Pixel/Source/Runtime/Simulation/World/Generation/Version1.md` | 兼容：保留旧生成版本复现；新游戏默认Natural v3 | |
-| 系统·构式物品｜手持物品与木棍构式触发器 | `context:GlobalDoc/HandheldItems.md` | 现行：木棍身份与独立程序、方块与火把使用、左键长按、v7 存档及旧物品迁移 | |
+| 系统·构式物品｜手持物品、物理掉落与拾取 | `context:GlobalDoc/HandheldItems.md` | 现行：资源以单个小方块呈现，F4掉落木棍，通用掉落运动、三格无遮挡吸引与存档 | |
 | 系统·世界｜昼夜与季节实现合同 | `context:GlobalDoc/WorldCalendar.md` | 现行：昼夜四季节奏、转换消息订阅与提交、季末晨昏、光照HUD及world.meta v7 | |
 | 工程｜Axiom字体与文字塑形 | `workspace:Axiom/Source/Render/Text/README.md` | 现行：FreeType/HarfBuzz、UTF-8 塑形与 RHI 绘制；Pixel 原生 UI 使用字体图集 | |
 | 工程｜Axiom本地化字符串与转换表 | `workspace:Axiom/Source/Localization/README.md` | 现行：LocalizedString、语言与地区回退；Pixel 背包、指南和菜单接入中英文 | |

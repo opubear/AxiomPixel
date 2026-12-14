@@ -19,7 +19,7 @@ class FormulaBridge {
     FormulaBridge();
     ~FormulaBridge();
     // Host assembly at world replacement, before any instance can run.
-    void BindPlayerInventory(items::Inventory &inventory, items::ContainerId container);
+    void BindPlayerDrops(std::vector<items::DroppedItem> &drops);
     void BindActors(Actors &actors);
     FormulaBridge(const FormulaBridge &) = delete;
     FormulaBridge &operator=(const FormulaBridge &) = delete;

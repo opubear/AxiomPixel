@@ -4,7 +4,7 @@
 
 M4.3补充：真实设备现已接入原子建造/回收与煤槽转移，`Inventory::Destroy` 供拥有者销毁空容器；材料放置也检查设备占用。当前设备合同见 [Devices](Devices.md)，以下M4.2验证记录保留为该阶段历史证据。
 
-M4.2 建立 `PixelItems`，当前为保存不可变构式产物依赖独立System/Formula；由 GameSession 持有库存。World 继续只拥有材料与环境，Formula 语言不认识物品；游戏宿主将开采接到 Items。当前是单写者、进程内资源操作，木棍实例、静态地面掉落与拾取已实现，通用装备／合成仍未实现；M4.6已接库存存档。
+GameSession 持有库存和地面掉落物。World 持有材料与环境，构式宿主按 Gameplay 的规则产出物品。已实现独立木棍、物理资源掉落、拾取和持久会话存档。
 
 ## 定义与身份
 
@@ -43,19 +43,19 @@ M4.2 建立 `PixelItems`，当前为保存不可变构式产物依赖独立Syste
 
 ## 开采与放置
 
-`Gameplay/Actions/Mining` 是共同开采规则。每格土、固定土或草皮产一份 soil；石头与苔石产 stone；五种矿石各产相应物品；沙、黏土、砂岩、雪、冰、树干、树叶分别产对应资源。空气、水、蒸汽和火不可开采。规则放游戏层，World 不依赖 Items。
+`Gameplay/Actions/Mining` 是共同开采规则。每个成功开采的资源方块恰好生成一个掉落物，拾取计入一份库存。材料映射只确定物品类型。土、固定土和草皮对应 soil，石头和苔石对应 stone，矿石、沙、黏土、砂岩、雪、冰、树干和树叶对应各自的资源。空气、水、蒸汽、火和岩浆不可开采。规则放游戏层，World 不依赖 Items。
 
-Input、Debug、Driver 的 MineRegion 和玩家的 formula/2、兼容 process/1 构式挖掘，都先检查产物容量，再在同一同步提交段入库并删除材料。MineRegion 满包返回 InventoryFull，保留材料和库存，不增加 Session commit；构式激活本身仍按既有合同提交，挖掘失败通过宿主的 Capacity 回执报告；旧树形构式和编辑器已移除。MaterialResult 带 Collected/Consumed，重复 request 仍返回原回执，不再次产出。
+Input、Debug、Driver 的 MineRegion 与玩家构式挖掘在同一次提交中移除材料并释放地面资源。MaterialResult 用 Dropped 表示产物，拾取增加玩家库存。重复请求重放原回执，无重复产出。手动回收已放置的火把仍使用 Collected 并检查背包容量。
 
-左键通过统一手持接口使用当前方块，PlaceMaterial支持14种规范材料，各消耗对应的一份资源；先检查材料和角色占用，再预留资源、放置并消费。缺料返回 InsufficientItems，目标仍为空。初始先开采再放置，避免免费放置后反复开采生成资源；三种原生来源适用同一规则。Debug 回执显示失败原因。
+左键通过统一手持接口使用当前方块。PlaceMaterial 支持 14 种规范材料，各消耗一份对应资源。先检查地形和角色占用，再预留资源、放置并消费。缺料时返回 InsufficientItems。三个原生入口适用同一规则。
 
-圆形构式挖掘按 `(y,x)` 遍历、逐格提交，允许部分成功：每个成功格产物恰好入库一次；后续装不下的格保持原样。FormulaDigResult 分别统计 Applied、Blocked、NotReady、InventoryFull；过程请求全部因满包失败时返回 Capacity。部分成功继续按现有过程语义返回 Applied。暂停激活与完整模拟步沿用已有提交时机，PendingStep 拒绝修改。
+圆形构式按 `(y,x)` 遍历并逐格提交。每个成功格释放一份物品，掉落容量不足时未发料格保留。MineRegion 返回 LimitExceeded，构式在全部因容量失败时返回 Capacity，部分成功仍为 Applied。满背包影响拾取，运动与拾取见[掉落合同](HandheldItems.md#掉落容量与提交)。
 
-天然源与固定测试装置当前没有物品容器，使用无收集者的环境挖掘：同样检查材料可开采性，删除材料但不奖励玩家。独立 FormulaBridge/WorldAdapter 默认也是显式无收集者的宿主模式；生产 GameSession 在世界替换后、启动实例前绑定玩家背包。真实设备由宿主支付 Items 煤料并保留设备归属；调试固定夹具不等同于可建造设备。M3 的有限 credits 保持独立预算，未冒充真实库存。
+天然源和固定测试装置使用环境挖掘，仅移除可开采材料。独立 FormulaBridge 默认沿用环境挖掘，生产 GameSession 为玩家承载者绑定地面掉落记录。真实设备的煤料仍由宿主支付，构式 credits 仍按实例计算。
 
 ## 木棍与手持物品
 
-木棍按独立实例持有ProgramArtifact，方块共享BlockItem行为并保留简单材料数据。CreateStick、TransferInstance、SetFormula维护实例所有权、容量和版本；普通Add／Reserve只接受资源栈。F2掉落、拾取距离、UI绑定、旧人物程序迁移和PixelGameplay 6的完整规则统一在[手持物品合同](HandheldItems.md)。
+木棍按独立实例持有ProgramArtifact，方块共享BlockItem行为并保留简单材料数据。CreateStick、TransferInstance、SetFormula维护实例所有权、容量和版本；普通Add／Reserve只接受资源栈。木棍掉落、资源拾取、UI 绑定和存档迁移统一在[手持物品合同](HandheldItems.md)。
 
 ## 设备建设成本与阶段边界
 
@@ -67,7 +67,9 @@ M4.6已保存容器ID/版本/容量、物品语义ID与版本、数量和身份�
 
 `Pixel.Items` 单独链接 PixelItems，覆盖整批转移、容量与缺料拒绝不修改、双方版本、预留隔离/释放/消费、重复 token、跨 Inventory token、Clear、UINT32_MAX 数量、内容错误、容器/预留上限。
 
-`Pixel.InventoryGameplay` 覆盖三原生入口的全部开采映射、设备成本、重复请求、满包、放土消耗、PendingStep、重置、两版玩家构式、天然源无玩家产出和圆形部分成功次序。旧 Actions/Actors/Input 及 GPU 点击夹具补充合法物料来源，仍保留原本坐标、占用和渲染断言。
+`Pixel.InventoryGameplay` 覆盖三个原生入口的材料映射、上抛和停滑、暂停、空中存档、拾取、满包、去重、构式挖掘、容量上限和圆形部分成功次序。玩家路线由 `Pixel.Input` 和 `PixelRuntimeSmoke --garden-play-only` 验证。
+
+以下为早期库存实现的历史验证。
 
 2026-10-23，独立验证 Subagent 执行 `cmake -S . -B build-cpu -DAXIOM_BUILD_RUNTIME=OFF`、`cmake --build build-cpu -j6` 和 `ctest --test-dir build-cpu --output-on-failure -j4`，CPU/mock 全量 73/73 通过（46.03 秒）。生产代码此后未改；最终只补强 GPU 测试夹具和文档。
 

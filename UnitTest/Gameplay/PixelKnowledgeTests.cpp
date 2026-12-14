@@ -386,8 +386,9 @@ void GameSessionKnowledgeFlow() {
             api::MineRegion{{x, surface + 2}, uint32_t(material)});
         Check(mined.Applied(), "force garden construction deposit could not be mined");
     }
+    testing::SessionAccess::GivePlayerItems(session, {{items::ItemId::Stone, 4}, {items::ItemId::CopperOre, 2}});
     const auto placed = session.Execute(NativeCaller::Driver, api::PlaceDevice{{GardenDeviceX, surface - 2}});
-    Check(placed.Applied(), "force emitter could not be placed after mining the garden deposit");
+    Check(placed.Applied(), "force emitter could not be placed for the history test");
     const auto history = session.CaptureKnowledgeData().History;
     Check(std::any_of(history.begin(), history.end(), [](const auto &entry) {
         return std::holds_alternative<api::MaterialRemoved>(entry.Source.Payload);

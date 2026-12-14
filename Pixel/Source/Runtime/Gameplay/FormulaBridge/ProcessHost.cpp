@@ -311,7 +311,7 @@ struct ProcessHost::State {
         if (Effects.size() == MaximumEffects) throw std::logic_error("process effect record bound violated");
         Effects.push_back({request.Id.Instance, root.Version, request.Id.Sequence, root.Activation, std::move(payload), root.Resource});
     }
-    void Apply(Running &root, size_t index, World &world, const std::optional<MiningCollector> &playerCollector) {
+    void Apply(Running &root, size_t index, World &world, std::vector<items::DroppedItem> *playerDrops) {
         const auto &request = root.Slice.Requests[index];
         const auto validated = Validate(root, request, world);
         auto refusal = validated.Refusal;
@@ -321,11 +321,11 @@ struct ProcessHost::State {
         if (refusal == ProcessRefusal::None) {
             if (const auto *dig = std::get_if<process::Dig>(&request.Description)) {
                 const auto result = FormulaWorldAdapter::Dig(world, origin, dig->Radius,
-                    root.Carrier.Kind == ProcessCarrierKind::Player ? playerCollector : std::nullopt);
+                    root.Carrier.Kind == ProcessCarrierKind::Player ? playerDrops : nullptr);
                 changed = result.Applied;
                 if (changed) RecordEffect(root, request, api::MaterialRemovedInDisk{PublicPosition(request.Origin), dig->Radius,
                     result.Applied, result.Blocked, result.NotReady});
-                else refusal = result.InventoryFull ? ProcessRefusal::Capacity :
+                else refusal = result.DropLimit ? ProcessRefusal::Capacity :
                     result.NotReady ? ProcessRefusal::NotReady : ProcessRefusal::Blocked;
             } else if (const auto *wind = std::get_if<process::Wind>(&request.Description)) {
                 if (WindCallsThisFrame == MaximumWindPulsesPerFrame) refusal = ProcessRefusal::Capacity;
@@ -486,10 +486,10 @@ void ProcessHost::Prepare(const World &world) {
     for (auto &root : Data->Roots) Data->Evaluate(*root, world);
     Data->Sweep(world);
 }
-void ProcessHost::Commit(World &world, const std::optional<MiningCollector> &playerCollector) {
+void ProcessHost::Commit(World &world, std::vector<items::DroppedItem> *playerDrops) {
     for (auto &root : Data->Roots) {
         if (root->Prepared)
-            for (size_t i = 0; i < root->Slice.Count; ++i) Data->Apply(*root, i, world, playerCollector);
+            for (size_t i = 0; i < root->Slice.Count; ++i) Data->Apply(*root, i, world, playerDrops);
         root->Prepared = false;
         if (root->Instance->State().Status == process::Phase::Ended) Data->RemoveOwned(*root, world);
     }

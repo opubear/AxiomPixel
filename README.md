@@ -15,7 +15,7 @@
 | [知识、世界意志与自主权](.awtcontext/GlobalDoc/SystemsWorldWill.md) | 授权观测、知识历史、离线PseudoLLM祈祷、受限干预与保护撤销 |
 | [画面、交互与内容资源](.awtcontext/GlobalDoc/SystemsPresentation.md) | 群落背景/装饰、人物怪物动画、火把光照、原生库存UI与显示缩放 |
 
-规划中的通用装备与资源掉落、完整居民生活、真实网络模型等尚未交付，决策与依赖见 [产品现状与待办](.awtcontext/GlobalDoc/ProductStatus.md)。2026-10 的 [架构规划](Docs/Architecture/GameplayArchitecturePlan.md) 和阶段验收归入历史依据，不是当前路线图或当前测试结果。
+通用装备、怪物战利品、完整居民生活和真实网络模型仍在规划中。开采资源已经可以掉落和拾取。决策与依赖见 [产品现状与待办](.awtcontext/GlobalDoc/ProductStatus.md)。2026-10 的 [架构规划](Docs/Architecture/GameplayArchitecturePlan.md) 和阶段验收归入历史依据。
 
 ## 工程架构与模块
 
@@ -48,7 +48,7 @@ Pixel/Source/
 | `Runtime/Gameplay/GameSession, Actions, Construction/` | 会话生命周期、动作、建造与跨领域提交；主动查询和影响Simulation |
 | `Runtime/Gameplay/Actors, Camera/` | Actors管理身份与生命周期；主角/居民/木头人统一为Actor，以BodyComponent和可选FormulaComponent组合能力，Body负责运动碰撞，PlayerInput表达意图；相机跟随/缩放/选格 |
 | `Runtime/Gameplay/Ecology/` | 群落适生率、地区候选记录、Actor休眠与恢复；筛选构建在PixelActors，生命周期构建在PixelGameplay |
-| `Runtime/Gameplay/UI/` | 原生背包和ESC菜单状态、库存投影、布局、命中测试与共享像素画布；不依赖Render/Input/ImGui |
+| `Runtime/Gameplay/UI/` | 原生背包、ESC菜单和构式配置状态、布局、命中测试与共享像素画布；不依赖Render/Input/ImGui |
 | `Runtime/Gameplay/Items, Devices, Authority, Knowledge/` | 游戏物品、设备、权限、知识与重要历史 |
 | `Runtime/Gameplay/GameAPI, Observation, LLMView/` | 类型化动作/回执、领域观测投影、授权冻结查询与模型派生记忆 |
 | `Runtime/Gameplay/LLM, WorldWill/` | 游戏目标/提案、DecisionAPI、PseudoLLM、游戏JSON协议、服务适配与世界意志行为 |
@@ -161,20 +161,21 @@ M2.2 已加入[可协商的关闭请求](Docs/Architecture/CloseRequests.md)：�
 | Escape | 编辑调试文本时先取消编辑。游戏内优先收起育圃指南或背包，再开关游戏菜单。点击菜单中的 `Quit game` 退出 |
 | 1–7 / 快捷格左键 | 选择左上角常驻的7个快捷格，退出元素笔刷/设备布置；背包中点击物品绑定到当前快捷格 |
 | Shift+2 / Shift+3 / Shift+4，Shift+1 | 选择水 / 蒸汽 / 火调试笔刷，左键投放，按住持续投放。Shift+1恢复普通工具，F2也可选择笔刷 |
-| 右键 / Shift＋右键 | 火把回收 / 点灭切换，设备启停 / 回收，其他位置开采材料 |
+| 右键 / Shift＋右键 | 火把回收 / 点灭切换，设备启停 / 回收，其他位置开采材料。每个开采的资源方块掉落一个物品，走近时会飞向玩家并自动拾取 |
 | B | 切换设备布置工具。开启时左键放置推力发生器，按住并移动鼠标可持续尝试放置 |
 | F1 | 材料 / 合成力场方向视图 |
-| F2 | 显示或隐藏Pixel Debug；`Drop wooden stick`在右侧掉落默认构式木棍，走近自动拾取 |
-| F4 | 显示或隐藏Formula Editor，预设／源码应用到当前手持木棍 |
+| F2 | 显示或隐藏 Pixel Debug |
+| C | 打开或关闭原生构式配置，为手持木棍选择弹体、开采弹或连发，调参后应用 |
+| F4 | 显示或隐藏开发用 Formula Editor，可用 `Drop wooden stick` 在玩家右侧掉落默认构式木棍，也可向手持木棍装载预设或源码 |
 | R | 创建新世界，重置视角；默认临时会话丢弃当前进度，保留显示/控制模式 |
 
-默认使用普通角色。按 G 查看育圃指南，回车确认新建育圃。向左拾取木棍，在晶体旁右键观察、Shift+右键复制，再左键施放。右键开采矿带，靠近家园花床后按 E 建造，Ctrl+右键发生器补 8 煤、右键启停。指南显示燃料及开花进度。 [育圃玩法](.awtcontext/GlobalDoc/ForceGarden.md)
+默认使用普通角色。按 G 查看育圃指南，回车确认新建育圃。向左拾取木棍，在晶体旁右键观察、Shift+右键复制，再左键施放。右键挖开矿带并走近拾取掉落物，靠近家园花床后按 E 建造，Ctrl+右键发生器补 8 煤、右键启停。指南显示燃料及开花进度。 [育圃玩法](.awtcontext/GlobalDoc/ForceGarden.md)
 
 用 `PIXEL_PLAYER_PROFILE=debug ./run-debug.sh` 选择调试角色，背包第 1 格是一根木棍，第 2 格是 1000 支火把，快捷键分别为 `1` 和 `2`。选中火把后，左键点地面放置，右键取回。F2 的 `Day / night and seasons` 可切到夜间观察遮挡。 [火把与局部光照](.awtcontext/GlobalDoc/LocalLighting.md)
 
 用 `PIXEL_PLAYER_PROFILE=normal ./run-debug.sh` 启动普通角色，开局有 8 支火把，按 `7` 选中。可修改 `PlayerProfiles.json` 的 `DefaultProfile`、数量和格号，重启后生效。按 `R` 新建世界会沿用本次启动的角色配置。 [角色配置文件](Pixel/Content/PlayerProfiles.json) [初始背包规则](.awtcontext/GlobalDoc/Items.md#角色初始背包)
 
-Input、Debug和CPU driver的开采、放置与激活共用Session动作入口，返回明确结果；调用者token与epoch在世界替换时失效，每调用者保留最近64条回执用于同步去重。手持行为、物品实例及保存迁移见[手持物品合同](.awtcontext/GlobalDoc/HandheldItems.md)。F2的 `Game actions` 可输入格坐标执行显式调试操作并查看Input/Debug回执。风设置、会话控制及Formula工具栏也经Session端口；Session对外只提供World/Runtime的const引用；内部运行错误直接传播，存档I/O与领域拒绝保留明确结果。公开契约、权限与排队语义见[动作实现说明](Docs/Architecture/GameActions.md)。
+Input、Debug和CPU driver的开采、放置与激活共用Session动作入口，返回明确结果；调用者token与epoch在世界替换时失效，每调用者保留最近64条回执用于同步去重。手持行为、物品实例及保存迁移见[手持物品合同](.awtcontext/GlobalDoc/HandheldItems.md)。F2 的 `Terrain tools` 可按格坐标开采或放土并查看回执。风设置、会话控制及构式工具也经 Session 端口。公开契约、权限与排队语义见[动作实现说明](Docs/Architecture/GameActions.md)。
 
 启动和R后默认运行；暂停由GameSession统一管理，Simulation不再维护独立暂停开关。F2主面板顶部的 `Pause game` 冻结角色、材料、风场、构式、设备、育圃和世界意志结果交付，世界修改动作返回 `GamePaused`；`Step game 1/60 second` 可显式推进一个完整固定步。暂停不积累游戏时间或缓存跳跃，F3 DebugCamera及显示控制仍可使用；保存、重置和I/O管理仍可操作。引擎顺序保持帧首快照发布 → 输入与游戏推进 → Draw消费发布数据；Skip不推进，Draw不读取实时World。
 
@@ -349,7 +350,7 @@ Linux自动鼠标检查需要X11/XWayland的DISPLAY；GLFW Wayland不能设置�
 
 当前默认采用 `formula 2;`：带类型参数的函数与不可变 action 描述，可顺序、延迟、重复或按命中/唤醒事件组合。`process 1;` 源码及已有运行存档保持原语义；未知格式明确拒绝，不删除存档或重新执行。旧 cast 和树形编辑器已删除。完整合同见[构式函数组合与世界绑定](Docs/Architecture/FormulaComposition.md)。
 
-玩家通过手持木棍装载自己的程序；F2点击 `Drop wooden stick` 后走近拾取，快捷栏会自动选中。左键从人物朝鼠标一侧的身体外缘（弹体半径外再留12.5 cm）激活，方向为鼠标位置减去实际发射起点。右键开采，Shift＋左键同样使用手持物；持有方块时在人物面前放置。木棍默认程序为黄色球：伤害元数据10、速度60格/秒、寿命120活动步、半径0.35格。它显式等待命中或到期，程序结束清理归属效果。球使用圆形扫掠碰撞；作用区域不活跃或必要块缺失时冻结，返回后按剩余活动时间继续。
+玩家通过手持木棍装载自己的程序。在 F4 点击 `Drop wooden stick` 后走近拾取，快捷栏会自动选中木棍。左键从人物朝鼠标一侧的身体外缘（弹体半径外再留12.5 cm）激活，方向为鼠标位置减去实际发射起点。右键开采，Shift＋左键同样使用手持物；持有方块时在人物面前放置。木棍默认程序为黄色球：伤害元数据10、速度60格/秒、寿命120活动步、半径0.35格。它显式等待命中或到期，程序结束清理归属效果。球使用圆形扫掠碰撞；作用区域不活跃或必要块缺失时冻结，返回后按剩余活动时间继续。
 
 新世界默认在玩家出生点右侧12格放置一个木色木头人（Natural、Flat和育圃均有）。拾取并持有木棍后，对准它左键即可测试构式弹体；弹体会在2×4格身体范围内命中，`on_hit` 后续动作在实际命中位置执行，地形遮挡仍有效。木头人固定位置、不攻击、不可被击杀；挖掉脚下地形、进入水或火、连续高伤害命中都不会让它移动或消失。它是独立Actor，不写入材料地图，也不装配怪物AI或生命组件；当前没有伤害飘字。F1隐藏外观，R创建新世界时重建一个；显式持久会话保存其身份和位置，旧存档不额外补生。
 
@@ -357,11 +358,9 @@ Linux自动鼠标检查需要X11/XWayland的DISPLAY；GLFW Wayland不能设置�
 
 木头人验证：`ctest --test-dir build-cpu -R '^Pixel.TrainingDummy$' --output-on-failure`；原生画面专项为 `(cd Pixel && ../build/tests/PixelRuntimeSmoke --dummy-only)`，可通过 `PIXEL_DUMMY_CAPTURE=/private/tmp/pixel-dummy.ppm` 导出画面。
 
-F2控制Pixel Debug，F4独立控制 `Formula Editor`。持有木棍时可编辑和应用其程序；未持有木棍时禁用应用。可直接修改 `Process text` 或载入三脉冲草稿，依次点击 `Compile process`、`Apply process`。编辑源码会撤销编译结果，错误显示行列；Apply仅影响后续实例，运行中的实例保留原版本。`Load applied process`恢复当前木棍源码，`Clear running`清理运行实例及归属效果。
+F2 的 Pixel Debug 顶部提供暂停、单步、自由相机和元素笔刷。下面可展开环境、昼夜季节、世界生成、设备、育圃、显示和性能等工具。
 
-F2菜单点击 **Formula presets**，或直接按F4，在顶部选择五套函数演示：`Mining volley`（三连开采弹）、`Delayed excavation`（命中后两阶段延时扩挖）、`Alternating force`（交替推力场）、`Beacon pulses`（定点信标脉冲）、`Wake launcher`（事件唤醒发射器）。`Load preset source`将源码放入编辑区，`Equip preset`将程序装载到当前手持木棍，不自动运行；在世界内左键才施放。编辑器的`Compile process`、`Apply process`同样只编译/装载，已运行实例保留旧程序。`Stop player formulas`取消主角当前运行的构式及归属效果，保留装载并允许再次左键施放；`Clear running`清理全部构式。唤醒预设左键启动等待后按`Wake player formulas`触发；力场用F1观察。开采实际改变地形；暂停或世界未就绪时装载按钮禁用。需要额外的默认构式木棍时，可在 F2 掉落并拾取。显式持久会话用 PixelGameplay 7 的 HandheldItems 块保存每根木棍，旧人物程序迁移成木棍。物品接口、掉落拾取和存档合同见[手持物品](.awtcontext/GlobalDoc/HandheldItems.md)。演示配置与实现入口见[构式合同的预设说明](Docs/Architecture/FormulaComposition.md#debug函数预设)。
-
-`Process: three carriers`可从玩家附近启动NaturalSource和FixedFixture调试承载者，使用同一程序和宿主规则；额度分别为6、4，玩家为64。真实Device另有物品和燃料规则。`Start actor attachment` 将同一构式附着玩家，后续请求跟随移动，来源与附着身份独立。Actor销毁或离开授权范围取消，离开活动区冻结。实例观察显示绑定、位置与方向，最近回执显示源码位置和拒绝码。这些承载者共享 `ProcessHost`，World不依赖构式或渲染。
+F4 独立打开 Formula Editor。直接编辑源码，或用 `Load example` 选择示例、用 `Load applied source` 读取手持木棍的源码。点击 `Apply to stick` 检查并装载，`Check source` 只检查语法和参数。装载后回到世界用左键施放。源码下方可停止或唤醒玩家实例，测试承载者和全部清理位于 `Test fixtures`，执行状态及回执位于 `Runtime diagnostics`。[构式编辑与测试合同](Docs/Architecture/FormulaComposition.md#开发源码编辑器)
 
 游戏默认运行。GameSession全局暂停冻结角色、构式、环境、设备和育圃，DebugCamera仍可移动；单步推进完整的1/60秒。预算等待不推进实例，并拒绝新激活和编辑。显式持久会话的检查点保存已应用程序、运行实例、事件、弹体及持续场源；默认球存活时也能保存并正常关闭。普通游戏仍不保存进度。未应用编辑草稿不保存，动态风扰动仍按配置和相位重建。
 

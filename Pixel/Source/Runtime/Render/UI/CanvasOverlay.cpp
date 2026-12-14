@@ -34,12 +34,12 @@ void CanvasOverlay::Prepare(uint32_t slot) {
     if (!Publish) return;
     const auto &canvas = Publish();
     auto &frame = Frames.at(slot);
-    if (!canvas.Revision || canvas.Pixels.size() != size_t(Geometry.Width) * Geometry.Height * 4)
-        throw std::invalid_argument("invalid UI canvas");
-    PendingRevision = canvas.Revision;
     frame.UIScale = canvas.UIScale;
     frame.Visible = canvas.Visible;
     if (!frame.Visible) return;
+    if (!canvas.Revision || canvas.Pixels.size() != size_t(Geometry.Width) * Geometry.Height * 4)
+        throw std::invalid_argument("invalid UI canvas");
+    PendingRevision = canvas.Revision;
     if (frame.Revision != PendingRevision) frame.Upload->Write(canvas.Pixels);
 }
 

@@ -9,13 +9,13 @@ target_include_directories(PixelObservationValues PUBLIC "${PIXEL_SOURCE_DIR}")
 target_link_libraries(PixelObservationValues PUBLIC PixelDevices)
 
 add_library(PixelFormulaBridge STATIC Actions/Mining.cpp FormulaBridge/FormulaBridge.cpp
-    FormulaBridge/FormulaWorldAdapter.cpp FormulaBridge/ProcessHost.cpp)
+    FormulaBridge/FormulaConfiguration.cpp FormulaBridge/FormulaWorldAdapter.cpp FormulaBridge/ProcessHost.cpp)
 target_link_libraries(PixelFormulaBridge PUBLIC PixelWorld PixelItems PixelActors
     PixelFormulaProcess PixelObservationValues PixelSerialization)
 
 add_library(PixelGameplay STATIC
     Garden/ForceGarden.cpp
-    Items/ItemActions.cpp
+    Items/ItemActions.cpp Items/DroppedItem.cpp
     Ecology/RegionalPopulation.cpp
     GameSession/GameSession.cpp GameSession/LaunchSettings.cpp GameSession/MonsterSpawning.cpp GameSession/SessionSimulation.cpp CommittedWorldView.cpp GameSession/SessionPublication.cpp Actions/GameActions.cpp
     Construction/DeviceActions.cpp Construction/DeviceRuntime.cpp

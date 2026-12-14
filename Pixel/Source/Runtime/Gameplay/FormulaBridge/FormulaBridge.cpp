@@ -10,7 +10,7 @@ constexpr size_t MaxActivations = 8;
 }
 struct FormulaBridge::State {
     ProcessHost Processes;
-    std::optional<MiningCollector> PlayerCollector;
+    std::vector<items::DroppedItem> *PlayerDrops = nullptr;
     Actors *Characters = nullptr;
     formula::process::ProgramArtifact ActiveProcess = DefaultPlayerProcess();
     uint64_t Version = 1, Epoch = 1, NextCast = 1;
@@ -56,10 +56,9 @@ void FormulaBridge::BindActors(Actors &actors) {
     Data->Processes.BindActors(actors);
     Data->Characters = &actors;
 }
-void FormulaBridge::BindPlayerInventory(items::Inventory &inventory, items::ContainerId container) {
-    if (Data->Statistics().Roots != 0) throw std::logic_error("cannot rebind running formula inventory");
-    inventory.Reference(container);
-    Data->PlayerCollector.emplace(MiningCollector{inventory, container});
+void FormulaBridge::BindPlayerDrops(std::vector<items::DroppedItem> &drops) {
+    if (Data->Statistics().Roots != 0) throw std::logic_error("cannot rebind running formula drops");
+    Data->PlayerDrops = &drops;
 }
 
 void FormulaBridge::ApplyProcess(const formula::process::ProgramArtifact &program) {
@@ -83,7 +82,7 @@ bool FormulaBridge::CastProcess(World &world, const formula::process::ProgramArt
         return Data->Reject(Data->Error);
     ++Data->NextCast;
     ++Data->Accepted;
-    Data->Processes.Commit(world, Data->PlayerCollector);
+    Data->Processes.Commit(world, Data->PlayerDrops);
     Data->CollectProcessEffects();
     Data->Refresh();
     return true;
@@ -124,7 +123,7 @@ void FormulaBridge::Step(World &world) {
         throw std::logic_error("formula step requires a committed environment step");
     SynchronizeActivity(world);
     Data->Processes.Prepare(world);
-    Data->Processes.Commit(world, Data->PlayerCollector);
+    Data->Processes.Commit(world, Data->PlayerDrops);
     Data->CollectProcessEffects();
     Data->Refresh();
 }
@@ -185,7 +184,7 @@ void FormulaBridge::RestoreState(std::string_view encoded) {
     for (const auto &diagnostic : restored->Processes.Diagnostics())
         checkpoint::Require(diagnostic.CastId < restored->NextCast, "checkpoint diagnostic exceeds activation identity");
     // Inventory ownership belongs to Session and has already been rebound.
-    if (Data->PlayerCollector) restored->PlayerCollector.emplace(*Data->PlayerCollector);
+    restored->PlayerDrops = Data->PlayerDrops;
     restored->Refresh();
     Data = std::move(restored);
 }

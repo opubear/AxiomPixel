@@ -23,7 +23,8 @@ class PixelRender final : public RenderPolicyInterface {
                 std::shared_ptr<const pixel::CharacterAssets> character = {},
                 pixel::render::CanvasOverlay::Publisher ui = {},
                 std::shared_ptr<const pixel::MonsterAssets> monsters = {},
-                pixel::render::CanvasOverlay::Publisher menu = {});
+                pixel::render::CanvasOverlay::Publisher menu = {},
+                pixel::render::CanvasOverlay::Publisher formulaConfig = {});
     ~PixelRender() override;
     void Initialize() override;
     void FrameBegin() override;
@@ -65,8 +66,8 @@ class PixelRender final : public RenderPolicyInterface {
     pixel::render::SceneObjectsPass SceneObjects;
     pixel::render::CharacterPass Character;
     pixel::render::PostProcessPass PostProcess;
-    pixel::render::CanvasOverlay InventoryUI, GameMenu;
-    pixel::render::CanvasOverlay::Publisher UIPublisher, MenuPublisher;
+    pixel::render::CanvasOverlay InventoryUI, GameMenu, FormulaConfig;
+    pixel::render::CanvasOverlay::Publisher UIPublisher, MenuPublisher, FormulaConfigPublisher;
     uint64_t FrameCount = 0;
     uint64_t WorldUploadBytes = 0;
     void CreateColorTargets();

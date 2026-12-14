@@ -21,7 +21,8 @@ RenderSetup CreatePixelRenderSetup(PixelGame &game) {
                                                  auto &ui = game.GetUI();
                                                  ui.Publish(snapshot ? &*snapshot : nullptr, game.GetSession().PlayerInventory(), calendar ? &*calendar : nullptr);
                                                  return ui.Paint();
-                                             }, monsters, [&game]() -> const pixel::ui::Canvas & { return game.GetGameMenu().Paint(); });
+                                             }, monsters, [&game]() -> const pixel::ui::Canvas & { return game.GetGameMenu().Paint(); },
+                                             [&game]() -> const pixel::ui::Canvas & { return game.GetFormulaConfig().Paint(); });
     };
     return setup;
 }

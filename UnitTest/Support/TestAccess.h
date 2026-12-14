@@ -1,4 +1,5 @@
 #pragma once
+#include <initializer_list>
 #include "Runtime/Gameplay/GameSession/GameSession.h"
 #include "WorldAccess.h"
 #include "Runtime/Gameplay/Persistence/GameplaySaveData.h"
@@ -19,6 +20,11 @@ struct SessionAccess {
     static RegionalPopulation &Population(GameSession &session) { return session.Population; }
     static pixel::Devices &Devices(GameSession &session) { return session.Machines; }
     static items::Inventory &Inventory(GameSession &session) { return session.Inventory; }
+    static void GivePlayerItems(GameSession &session, std::initializer_list<items::ItemAmount> amounts) {
+        if (session.Inventory.Add(session.Inventory.Reference(session.PlayerInventory()), amounts) != items::Result::Applied)
+            throw std::logic_error("test fixture could not supply player inventory");
+        session.CommitChange();
+    }
     static void SetPlayerPosition(GameSession &session, WorldPosition position) {
         session.Characters.SetPlayerPosition(position);
         session.GameWorld.SetSimulationFocus(position);

@@ -198,9 +198,9 @@ void HistoricalGameplayCheckpoints() {
 void InvalidHandheldBlocks() {
     GameSession session;
     auto wire = EncodeGameplayState(testing::SessionAccess::CaptureGameplay(session));
-    const auto offset = wire.rfind("HandheldItems 1 ");
+    const auto offset = wire.rfind("HandheldItems 2 ");
     Check(offset != std::string::npos, "missing versioned handheld block");
-    for (const auto *suffix : {"HandheldItems 2 1\n0", "HandheldItems 1 9000000\n",
+    for (const auto *suffix : {"HandheldItems 3 1\n0", "HandheldItems 2 9000000\n",
                                "HandheldItems 1 10\n1 2", "HandheldItems 1 12\n1 2 0\n0\n0\n??"}) {
         bool rejected = false;
         try { (void)DecodeGameplayState(wire.substr(0, offset) + suffix); }
@@ -441,6 +441,7 @@ void RestoredToolsKeepConfiguredBindings() {
         firstOwned = session.GetDroppedItems().back().Item;
         Check(session.DropWoodenStick(NativeCaller::Debug).Succeeded(), "could not drop second tool");
         for (int i = 0; i < 16; ++i) session.Tick(1.f / 60, {1, false});
+        for (int i = 0; i < 40 && session.GetDroppedItems().size() > 1; ++i) session.Tick(1.f / 60, {});
         Check(session.GetInventory().Inspect(session.PlayerInventory()).Instances.size() == 2, "two tools must be in the saved bag");
         Check(session.GetDroppedItems().size() == 1 && session.GetDroppedItems().front().Item == ground,
               "the oldest tool must stay on the ground until after load");
@@ -466,6 +467,7 @@ void RestoredToolsKeepConfiguredBindings() {
     {
         GameSession loaded(SessionMode::Persistent, {}, {}, testing::ReadPlayerProfile("debug"));
         for (int i = 0; i < 16; ++i) loaded.Tick(1.f / 60, {1, false});
+        for (int i = 0; i < 40 && !loaded.GetDroppedItems().empty(); ++i) loaded.Tick(1.f / 60, {});
         Check(loaded.GetInventory().ContainsItem(loaded.PlayerInventory(), ground), "checkpoint ground tool was not picked up");
         ui::InventoryUI ui(loaded.GetPlayerProfile());
         auto committed = loaded.CreateReadView();

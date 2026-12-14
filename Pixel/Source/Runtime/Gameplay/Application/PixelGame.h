@@ -29,11 +29,12 @@ class PixelGame final : public IGameInterface {
     pixel::will::WorldWill &GetWorldWill() { return WorldWill; }
     pixel::ui::InventoryUI &GetUI() { return UI; }
     pixel::ui::GameMenuUI &GetGameMenu() { return Menu; }
+    pixel::ui::FormulaConfigUI &GetFormulaConfig() { return FormulaConfig; }
     bool IsGameMenuOpen() const { return Menu.IsOpen(); }
     float GetSceneScale() const { return Camera.GetSceneScale(); }
     void SetSceneScale(float scale) { Camera.SetSceneScale(scale); }
     float GetUIScale() const { return UI.GetUIScale(); }
-    void SetUIScale(float scale) { UI.SetUIScale(scale); Menu.SetUIScale(scale); }
+    void SetUIScale(float scale) { UI.SetUIScale(scale); Menu.SetUIScale(scale); FormulaConfig.SetUIScale(scale); }
     pixel::ArtAssetStore &GetArtAssets() { return ArtAssets; }
     void SetControlMode(ControlMode mode) { Input.SetControlMode(mode); }
     ControlMode GetControlMode() const { return Input.GetControlMode(); }
@@ -69,6 +70,7 @@ class PixelGame final : public IGameInterface {
     }
 
   private:
+    bool NativeModalOpen() const { return Menu.IsOpen() || FormulaConfig.IsOpen(); }
     MousePointerState CaptureMousePointer() const;
     pixel::GameSession Session;
     pixel::llm::ViewService ObservationViews{Session};
@@ -85,5 +87,6 @@ class PixelGame final : public IGameInterface {
     std::shared_ptr<pixel::ui::NativeText> Text;
     pixel::ui::InventoryUI UI{Session.GetPlayerProfile(), Text};
     pixel::ui::GameMenuUI Menu{Text};
+    pixel::ui::FormulaConfigUI FormulaConfig{Text};
     pixel::GameInput Input;
 };

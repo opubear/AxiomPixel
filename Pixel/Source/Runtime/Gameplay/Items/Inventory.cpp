@@ -222,6 +222,11 @@ bool Inventory::ContainsItem(ContainerId id, ItemRef item) const {
     return found != stacks.end() && found->second.Available() != 0;
 }
 
+bool Inventory::HasRoomForOne(ContainerId id, ItemRef item) const {
+    const auto &container = Containers.at(id);
+    return container.Quantity < container.Capacity && (!item.Instance || container.Instances.size() < MaximumInstancesPerContainer);
+}
+
 Result Inventory::TransferInstance(ContainerRef source, ContainerRef destination, ItemRef item) {
     Container *from = nullptr, *to = nullptr;
     auto result = Find(source, from);

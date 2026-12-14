@@ -17,8 +17,9 @@ bool IsValidPointer(const MousePointerState &pointer) {
 }
 } // namespace
 
-GameInput::GameInput(GameSession &session, GameCamera &camera, PresentationControl &presentation, ui::InventoryUI &ui, ui::GameMenuUI &menu, GameInputHost host)
-    : Session(session), Camera(camera), Presentation(presentation), UI(ui), Menu(menu), Host(std::move(host)) {
+GameInput::GameInput(GameSession &session, GameCamera &camera, PresentationControl &presentation, ui::InventoryUI &ui,
+                     ui::GameMenuUI &menu, ui::FormulaConfigUI &formulaConfig, GameInputHost host)
+    : Session(session), Camera(camera), Presentation(presentation), UI(ui), Menu(menu), FormulaConfig(formulaConfig), Host(std::move(host)) {
     if (!Host.RequestQuit || !Host.ToggleDebugUI || !Host.ToggleFormulaEditor || !Host.GetFramebufferSize)
         throw std::invalid_argument("game input requires quit, debug UI, formula editor and framebuffer callbacks");
 }
@@ -38,7 +39,7 @@ bool GameInput::IsMouseButtonHeld(MouseButton button) const {
     return index < MouseButtons.size() && MouseButtons[index];
 }
 void GameInput::UpdateHeldMouse(float duration) {
-    if (Session.IsPaused() || Menu.IsOpen()) {
+    if (Session.IsPaused() || Menu.IsOpen() || FormulaConfig.IsOpen()) {
         ClearMouseInputState();
         return;
     }
@@ -119,7 +120,8 @@ void GameInput::ShowActionFeedback(const api::ActionReceipt &receipt, std::strin
         PendingFeedback = receipt.Key;
         return;
     }
-    const auto *status = receipt.Applied() ? "OK" : api::ReasonName(receipt.Rejection);
+    const auto *material = std::get_if<api::MaterialResult>(&receipt.Result);
+    const auto *status = receipt.Applied() ? (material && material->Dropped ? "Dropped" : "OK") : api::ReasonName(receipt.Rejection);
     SetGuideFeedback(status, status, std::move(operation));
 }
 
@@ -189,6 +191,13 @@ void GameInput::OnMouseButtonEvent(MouseButton button, ButtonAction action, int 
         }
         return;
     }
+    if (FormulaConfig.IsOpen()) {
+        if (button == MouseButton::MOUSE_BUTTON_LEFT)
+            FormulaConfig.PointerPress(x, y, pointer.FramebufferSize, Session, UI.HeldItem());
+        if (!FormulaConfig.IsOpen())
+            ClearInputState();
+        return;
+    }
     if (UI.PointerPress(x, y, pointer.FramebufferSize, button == MouseButton::MOUSE_BUTTON_LEFT)) {
         if (button == MouseButton::MOUSE_BUTTON_LEFT)
             SetElementBrush(ElementBrush::Disabled);
@@ -238,7 +247,7 @@ void GameInput::WorldRightClick(api::Cell target, int mods) {
     if (view.GardenCrystalEnabled && view.Epoch == Session.WorldEpoch() && view.GardenSurface
         && target.X >= GardenCrystalX - 2 && target.X <= GardenCrystalX + 1
         && target.Y >= *view.GardenSurface - 6 && target.Y <= *view.GardenSurface - 3
-        && material && !MiningYield(material->Type)) {
+        && material && !MiningItem(material->Type)) {
         const api::Cell source{GardenCrystalX, *view.GardenSurface - 4};
         if (mods & int(Mod::MOD_SHIFT)) {
             const auto result = Session.CopyGardenFormula(view.Epoch, source, UI.HeldItem(), view.QuickSlots[view.Selected].FormulaVersion);
@@ -251,7 +260,37 @@ void GameInput::WorldRightClick(api::Cell target, int mods) {
     PlayerAction(api::MineRegion{target, {}}, "MINE");
 }
 
+void GameInput::HandleFormulaConfigKey(Key key, ButtonAction action) {
+    if (action == ButtonAction::ACTION_RELEASE)
+        return;
+    if (key == Key::KEY_LEFT || key == Key::KEY_RIGHT) {
+        FormulaConfig.AdjustParameter(key == Key::KEY_RIGHT);
+        return;
+    }
+    if (action != ButtonAction::ACTION_PRESS)
+        return;
+    if (key >= Key::KEY_1 && key <= Key::KEY_3) {
+        FormulaConfig.SelectPattern(size_t(int(key) - int(Key::KEY_1)));
+        return;
+    }
+    switch (key) {
+    case Key::KEY_C:
+    case Key::KEY_ESCAPE:
+        FormulaConfig.Close();
+        ClearInputState();
+        break;
+    case Key::KEY_UP: FormulaConfig.FocusParameter(0); break;
+    case Key::KEY_DOWN: FormulaConfig.FocusParameter(1); break;
+    case Key::KEY_ENTER: FormulaConfig.Apply(Session, UI.HeldItem()); break;
+    default: break;
+    }
+}
+
 void GameInput::OnKeyEvent(Key key, int, ButtonAction action, Mod mods) {
+    if (FormulaConfig.IsOpen()) {
+        HandleFormulaConfigKey(key, action);
+        return;
+    }
     if (key == Key::KEY_ESCAPE && action == ButtonAction::ACTION_PRESS) {
         ClearMouseInputState();
         if (!Menu.IsOpen() && UI.Read().GuideOpen) {
@@ -285,6 +324,10 @@ void GameInput::OnKeyEvent(Key key, int, ButtonAction action, Mod mods) {
         return;
     }
     switch (key) {
+    case Key::KEY_C:
+        ClearInputState();
+        FormulaConfig.Open(Session, UI.HeldItem());
+        break;
     case Key::KEY_G:
         ClearMouseInputState();
         UI.ToggleGuide(Session.IsPersistent());
@@ -332,9 +375,10 @@ const char *GameInput::ControlsDescription() {
            "Tab inventory; 1-7 select quick slot; click inventory item to bind selected quick slot; "
            "Shift+1 normal tool, Shift+2 water, Shift+3 steam, Shift+4 fire; "
            "left click acts immediately, hold to repeat every 0.1s (brush paints, device tool builds, stick casts, blocks place in front, torch on aimed ground); "
-           "right click pick up torch, Shift+right click light or extinguish it; F2 Drop wooden stick, approach to pick up; "
+           "right click pick up torch, Shift+right click light or extinguish it; F4 Drop wooden stick, approach to pick up; "
            "B toggle device placement (4 stone + 2 copper ore); right click device enable/disable, otherwise mine; Shift+right click device recycle; "
-           "A/D move; Space jump/swim up; F3 debug camera (WASD pan); +/- zoom; F1 force-field view; F2 Debug UI; F4 Formula Editor; "
+           "A/D move; Space jump/swim up; F3 debug camera (WASD pan); +/- zoom; C configure held stick formula; "
+           "F1 force-field view; F2 Debug UI; F4 Formula Editor; "
            "T tint; PageDown next region; R new world with selected generator; Escape close guide/inventory or toggle game menu; Quit game in menu exits";
 }
 } // namespace pixel

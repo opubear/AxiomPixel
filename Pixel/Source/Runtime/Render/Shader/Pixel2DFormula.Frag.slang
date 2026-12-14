@@ -14,5 +14,7 @@ float4 main(float4 position : SV_Position) : SV_Target {
     float2 distance = (position.xy - Formula.CenterRadius.xy) / Formula.CenterRadius.zw;
     if (Formula.Mode.x == 1 ? dot(distance, distance) > 1.0 : any(abs(distance) > 1.0))
         discard;
+    if (Formula.Mode.x == 3 && max(abs(distance.x), abs(distance.y)) > .74)
+        return float4(Formula.Color.rgb * .5 + .12, 1);
     return Formula.Color;
 }

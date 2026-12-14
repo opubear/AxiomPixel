@@ -25,7 +25,8 @@ void ThreeEntrances() {
         GamePresentation presentation;
         ui::InventoryUI ui;
         ui::GameMenuUI menu;
-        GameInput input(session, camera, presentation, ui, menu, {[] {}, [] {}, [] {}, [] { return std::array{800, 600}; }});
+        ui::FormulaConfigUI formulaConfig;
+        GameInput input(session, camera, presentation, ui, menu, formulaConfig, {[] {}, [] {}, [] {}, [] { return std::array{800, 600}; }});
         camera.GetCamera().SetWorldPosition(pixel::WorldPosition::FromCells(520, 512));
         const MousePointerState pointer{{400, 300}, {800, 600}, {800, 600}};
         if (caller == NativeCaller::Input)
@@ -86,7 +87,9 @@ void RequestLifetimeAndValidation() {
             "caller or epoch leaked across sessions");
     Require(session.Control(NativeCaller::Input, ResetWorld{}).Status == ControlStatus::Replaced, "reset control failed");
     Require(session.Submit(caller, request).Rejection == Reason::CallerExpired, "reset did not expire callers");
-    Require(session.Execute(NativeCaller::Input, MineRegion{{520, 512}, {}}).Applied(), "new bag could not collect soil");
+    Require(session.Execute(NativeCaller::Input, MineRegion{{520, 512}, {}}).Applied()
+            && session.GetDroppedItems().size() == 1, "renewed caller did not create a mining drop");
+    pixel::testing::SessionAccess::GivePlayerItems(session, {{pixel::items::ItemId::Soil, 1}});
     Require(session.Execute(NativeCaller::Input, PlaceMaterial{{1, 1}}).Applied(), "native caller did not renew after reset");
 }
 void ProgramAndControls() {

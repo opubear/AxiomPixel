@@ -6,7 +6,7 @@
 
 namespace axiom::text { class Font; }
 namespace pixel::ui {
-// Inventory and menu share the selected language and the two sized glyph atlases.
+// Native panels share the selected language and the two sized glyph atlases.
 // All mutation and painting take place at joined frame boundaries.
 class NativeText {
   public:

@@ -12,7 +12,7 @@ GameSession在完整提交的PublishCommit中生成有界GameplayObservation。�
 
 领域全量投影上限192KiB（M5.5计入满容量祈祷原文与说明），供有界读模型和观测槽复制；世界/设备/程序自身已有数量上限。ObservationProjector按设备锚点、容器承载者位置、程序当前位置和场源中心裁剪64×64范围。范围外来源即使作用圆相交也不出现在该对象列表，这不是任意点的完整贡献者查询。各对象样本使用完整CommitStamp，PendingStep只允许既有完整副本，新范围仍返回NotSampled；查询不加载或激活世界。
 
-CommittedWorldView与领域查询从同一份GameplayObservation取值。GamePresentation在成功生成渲染帧时复制该值；F2的Inventory、Devices、Programs and fields只读取这份已发布副本。设备被删除或状态变化后下一次成功发布更新，旧帧仍自洽；预算拒绝发布时保留旧帧和对应UI值。Draw不重新采样这些领域，界面动作仍经Session动作入口，过期引用正常拒绝。发布副本的保留容量计入呈现预算。
+CommittedWorldView与领域查询从同一份GameplayObservation取值。GamePresentation在成功生成渲染帧时复制该值；F2 的 Inventory、Devices 和 Field sources 都读取这份已发布副本。设备被删除或状态变化后下一次成功发布更新，旧帧仍自洽；预算拒绝发布时保留旧帧和对应UI值。Draw不重新采样这些领域，界面动作仍经Session动作入口，过期引用正常拒绝。发布副本的保留容量计入呈现预算。
 
 一个GamePresentation对应一个逻辑发布帧，生产PixelRender遵守这一所有权关系；GPU多帧资源不创建额外逻辑发布帧。多个独立CPU消费者应各持有一个GamePresentation，不能把共享缓存当成每个publisher独有的历史副本。
 
@@ -28,7 +28,7 @@ Policy.Topics只是主题可用性。读取精确库存或设备煤数量还需�
 
 ## 玩家可见状态
 
-设备仍是2×2格推力发生器，独立颜色区分停止、工作、缺煤、环境阻塞、活动域外和容量等待，右侧输出端口标出方向。F2 Devices给出状态原因、煤槽容量、当前周期、程序等待和对应场源；Inventory显示背包与煤槽各物品数量；Programs and fields列出持续过程和来源。F1继续查看实际合成力方向。
+设备仍是2×2格推力发生器，独立颜色区分停止、工作、缺煤、环境阻塞、活动域外和容量等待，右侧输出端口标出方向。F2 的 Devices 给出状态原因、煤槽容量、当前周期、程序等待和对应场源。Inventory 显示玩家库存，Field sources 列出已发布的场源。F1 查看实际合成力方向。
 
 全局暂停时可查看状态，世界配置/建造动作被拒绝；成功单步才消费已配置设备的活动时间。等待原因区分delay/result/hit/wake；暂停和挂起不被误写成进度继续。外部状态可见不意味着有查看私有库存或程序内容的权限。此步保留既有设备操作，不提供新的合成或网络连接功能。
 

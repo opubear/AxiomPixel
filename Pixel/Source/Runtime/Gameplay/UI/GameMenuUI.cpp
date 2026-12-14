@@ -1,21 +1,12 @@
 #include "GameMenuUI.h"
 #include "CanvasPainter.h"
 #include "UIScale.h"
-#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
 namespace pixel::ui {
 Rect GameMenuLayout::Placement(std::array<int, 2> framebuffer, float uiScale) {
-    if (!IsValidUIScale(uiScale))
-        throw std::invalid_argument("UIScale must be finite and between 0.25 and 4");
-    if (framebuffer[0] <= 0 || framebuffer[1] <= 0)
-        return {};
-    const float base = std::min({2.f, float(framebuffer[0]) / 1280, float(framebuffer[1]) / 720});
-    const float scale = std::min({base * uiScale, float(framebuffer[0]) / (Width + 32),
-                                  float(framebuffer[1]) / (Height + 32)});
-    return {(framebuffer[0] - Width * scale) / 2, (framebuffer[1] - Height * scale) / 2,
-            Width * scale, Height * scale};
+    return CenteredCanvasPlacement(Width, Height, framebuffer, uiScale);
 }
 
 void GameMenuUI::SetUIScale(float scale) {

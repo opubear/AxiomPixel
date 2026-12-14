@@ -3,6 +3,7 @@
 #include "Input/MousePointerState.h"
 #include "Runtime/Gameplay/UI/InventoryUI.h"
 #include "Runtime/Gameplay/UI/GameMenuUI.h"
+#include "Runtime/Gameplay/UI/FormulaConfigUI.h"
 #include "SystemEnum.h"
 #include <array>
 #include <functional>
@@ -27,7 +28,8 @@ struct GameInputHost {
 // Referenced subsystems and callback targets must remain alive during input use.
 class GameInput {
   public:
-    GameInput(GameSession &session, GameCamera &camera, PresentationControl &presentation, ui::InventoryUI &ui, ui::GameMenuUI &menu, GameInputHost host);
+    GameInput(GameSession &session, GameCamera &camera, PresentationControl &presentation, ui::InventoryUI &ui,
+              ui::GameMenuUI &menu, ui::FormulaConfigUI &formulaConfig, GameInputHost host);
     void OnKeyEvent(Key key, int scancode, ButtonAction action, Mod mods);
     void OnMouseButtonEvent(MouseButton button, ButtonAction action, int mods, const MousePointerState &pointer);
     void OnMouseMove(float x, float y) { Pointer.Position = {x, y}; }
@@ -59,6 +61,7 @@ class GameInput {
     PresentationControl &Presentation;
     ui::InventoryUI &UI;
     ui::GameMenuUI &Menu;
+    ui::FormulaConfigUI &FormulaConfig;
     GameInputHost Host;
     ControlMode Mode = ControlMode::Standard;
     std::array<bool, 4> Move{};
@@ -71,6 +74,7 @@ class GameInput {
     float LeftRepeatElapsed = 0;
     std::array<int, 2> Movement() const;
     void ApplyWorldMouseAction(MouseButton button, int mods, const MousePointerState &pointer);
+    void HandleFormulaConfigKey(Key key, ButtonAction action);
     void ResetGame();
     void PlayerAction(api::Action action, const char *label);
     void WorldRightClick(api::Cell target, int mods);

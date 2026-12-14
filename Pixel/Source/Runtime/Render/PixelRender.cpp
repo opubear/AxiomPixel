@@ -1,6 +1,7 @@
 #include "PixelRender.h"
 #include "Runtime/Gameplay/UI/InventoryUI.h"
 #include "Runtime/Gameplay/UI/GameMenuUI.h"
+#include "Runtime/Gameplay/UI/FormulaConfigUI.h"
 #include "Dev/Debug/Performance/FrameProfiler.h"
 #include <utility>
 #include <chrono>
@@ -9,9 +10,11 @@ PixelRender::PixelRender(DynamicRHI &rhi, GridTextureCatalog catalog,
                          std::function<void(WorldGridFrame &)> input, std::string postShader,
                          std::shared_ptr<const pixel::BackgroundAssets> background,
                          std::shared_ptr<const pixel::CharacterAssets> character,
-                         pixel::render::CanvasOverlay::Publisher ui, std::shared_ptr<const pixel::MonsterAssets> monsters, pixel::render::CanvasOverlay::Publisher menu)
+                         pixel::render::CanvasOverlay::Publisher ui, std::shared_ptr<const pixel::MonsterAssets> monsters,
+                         pixel::render::CanvasOverlay::Publisher menu, pixel::render::CanvasOverlay::Publisher formulaConfig)
     : RHI(rhi), Catalog(std::move(catalog)), Input(std::move(input)), PostShader(std::move(postShader)),
-      Background(std::move(background)), CharacterArt(std::move(character)), MonsterArt(std::move(monsters)), UIPublisher(std::move(ui)), MenuPublisher(std::move(menu)) {
+      Background(std::move(background)), CharacterArt(std::move(character)), MonsterArt(std::move(monsters)),
+      UIPublisher(std::move(ui)), MenuPublisher(std::move(menu)), FormulaConfigPublisher(std::move(formulaConfig)) {
     ValidateGridTextureCatalog(Catalog);
     if (!Input)
         throw std::invalid_argument("2D rendering requires an input provider");
@@ -82,6 +85,8 @@ void PixelRender::Initialize() {
         {pixel::ui::InventoryLayout::Width, pixel::ui::InventoryLayout::Height, pixel::ui::InventoryLayout::Placement});
     GameMenu.Initialize(RHI, std::move(MenuPublisher),
         {pixel::ui::GameMenuLayout::Width, pixel::ui::GameMenuLayout::Height, pixel::ui::GameMenuLayout::Placement});
+    FormulaConfig.Initialize(RHI, std::move(FormulaConfigPublisher),
+        {pixel::ui::FormulaConfigLayout::Width, pixel::ui::FormulaConfigLayout::Height, pixel::ui::FormulaConfigLayout::Placement});
     Published = std::make_unique<WorldGridFrame>();
 }
 void PixelRender::FrameBegin() {
@@ -106,6 +111,7 @@ void PixelRender::FrameBegin() {
     }
     InventoryUI.Prepare(RHI.GetActiveFrameToken().Slot);
     GameMenu.Prepare(RHI.GetActiveFrameToken().Slot);
+    FormulaConfig.Prepare(RHI.GetActiveFrameToken().Slot);
     FrameReady = true;
 }
 void PixelRender::CreateColorTargets() {
@@ -186,6 +192,7 @@ void PixelRender::OnPresentationChanged(const RHIPresentationChanged &) {
     CreateColorTargets();
     InventoryUI.RecreatePipeline(RHI);
     GameMenu.RecreatePipeline(RHI);
+    FormulaConfig.RecreatePipeline(RHI);
 }
 void PixelRender::Draw() {
     PIXEL_PROFILE_SCOPE(Render);
@@ -204,6 +211,7 @@ void PixelRender::Draw() {
     RHI.RecordFrame([&](RHICommandList &commands) {
         InventoryUI.Upload(commands, slot);
         GameMenu.Upload(commands, slot);
+        FormulaConfig.Upload(commands, slot);
         Upload.Record(commands, context);
         World.Record(commands, context);
         if (frame.HasWind)
@@ -222,12 +230,14 @@ void PixelRender::Draw() {
             Character.Record(commands, context);
         PostProcess.Record(commands, context, [this, slot](RHICommandList &overlay) {
             InventoryUI.Draw(overlay, slot, Resources.Extent);
+            FormulaConfig.Draw(overlay, slot, Resources.Extent);
             GameMenu.Draw(overlay, slot, Resources.Extent);
             RecordOverlay(overlay);
         });
     });
     InventoryUI.Commit(slot);
     GameMenu.Commit(slot);
+    FormulaConfig.Commit(slot);
     PostProcess.Commit(frame, input);
     WorldUploadBytes += Upload.Commit(frame, input);
     ++FrameCount;
@@ -248,8 +258,10 @@ void PixelRender::Clear() {
     Input = {};
     UIPublisher = {};
     MenuPublisher = {};
+    FormulaConfigPublisher = {};
     InventoryUI.Clear();
     GameMenu.Clear();
+    FormulaConfig.Clear();
     SetOverlayDrawCallback({});
     Published.reset();
     Resources.Frames.clear();

@@ -2,6 +2,7 @@
 #include "Runtime/Gameplay/Items/HandheldItem.h"
 #include "Runtime/Gameplay/UI/InventoryUI.h"
 #include "Runtime/Gameplay/FormulaBridge/DefaultProcess.h"
+#include "Runtime/Gameplay/FormulaBridge/FormulaConfiguration.h"
 #include "Runtime/Render/GamePresentation.h"
 #include <algorithm>
 #include <iostream>
@@ -44,6 +45,7 @@ void DropPickupUseAndPublication() {
           "committed drop has no visible world representation");
     const auto frozen = *presentation.PublishedGameplay();
     for (int i = 0; i < 12; ++i) session.Tick(1.f / 60, {1, false});
+    for (int i = 0; i < 40 && !session.GetDroppedItems().empty(); ++i) session.Tick(1.f / 60, {});
     Check(session.GetDroppedItems().empty() && session.GetInventory().ContainsItem(session.PlayerInventory(), drop.Item),
           "walking near the stick did not pick it up");
     publish(frame);
@@ -151,7 +153,9 @@ void IndependentProgramsAndCheckpoint() {
     Check(*inventory.FindInstance(session.PlayerInventory(), second) == original, "editing one stick changed another");
     Check(Use(session, first).Applied() && session.GetFormulaRuntime().Projectiles().back().Damage == 7, "edited stick used the workbench program");
     const auto oldCast = session.GetFormulaRuntime().InspectProcesses().front();
-    Check(bool(session.ApplyHeldProcess(NativeCaller::Debug, first, DefaultPlayerProcess())), "second edit failed");
+    const FormulaConfiguration configured{FormulaPattern::Bolt, {70, 150}};
+    const auto version = inventory.FindInstance(session.PlayerInventory(), first)->FormulaVersion;
+    Check(bool(session.ConfigureHeldFormula(session.WorldEpoch(), first, version, configured)), "in-game configuration failed");
     Check(session.GetFormulaRuntime().InspectProcesses().front().Version == oldCast.Version, "editing changed an existing cast");
     Check(session.DropWoodenStick(NativeCaller::Debug).Succeeded(), "checkpoint ground item failed");
     const auto saved = testing::SessionAccess::CaptureGameplay(session);
@@ -159,8 +163,13 @@ void IndependentProgramsAndCheckpoint() {
     GameSession restored;
     testing::SessionAccess::RestoreGameplay(restored, decoded, session.CurrentCommit().WorldId);
     Check(restored.GetInventory().Inspect(restored.PlayerInventory()) == inventory.Inspect(session.PlayerInventory())
-        && restored.GetDroppedItems().front().Item == session.GetDroppedItems().front().Item,
+        && restored.GetDroppedItems().front().Item == session.GetDroppedItems().front().Item
+        && restored.GetDroppedItems().front().Velocity == session.GetDroppedItems().front().Velocity
+        && restored.GetDroppedItems().front().PickupDelay == session.GetDroppedItems().front().PickupDelay,
           "checkpoint lost item identity, formula or location");
+    const auto *restoredStick = restored.GetInventory().FindInstance(restored.PlayerInventory(), first);
+    Check(restoredStick && ReadFormulaConfiguration(*restoredStick->Formula) == configured,
+          "checkpoint lost the adjustable formula parameters");
     restored.BeginFrame();
     Check(Use(restored, second).Applied(), "restored stick cannot cast");
     auto corrupt = decoded;
@@ -186,7 +195,7 @@ void FullBagAndQueuedUse() {
           "full bag lost a dropped item");
     const std::array one{ItemAmount{ItemId::Soil, 1}};
     inventory.Consume(inventory.Reserve(inventory.Reference(session.PlayerInventory()), one).Id);
-    session.Tick(1.f / 60, {});
+    for (int i = 0; i < 40 && !session.GetDroppedItems().empty(); ++i) session.Tick(1.f / 60, {});
     Check(session.GetDroppedItems().empty(), "pickup did not retry after capacity was freed");
     session.EnableSimulationThread();
     const auto queued = Use(session, drop.Item);
@@ -225,7 +234,7 @@ void LegacyProgramMigration() {
             auto &bag = testing::SessionAccess::Inventory(restored);
             const std::array one{ItemAmount{ItemId::Soil, 1}};
             bag.Consume(bag.Reserve(bag.Reference(restored.PlayerInventory()), one).Id);
-            restored.Tick(1.f / 60, {});
+            for (int i = 0; i < 40 && !restored.GetDroppedItems().empty(); ++i) restored.Tick(1.f / 60, {});
         }
         const auto bag = restored.GetInventory().Inspect(restored.PlayerInventory());
         Check(bag.Instances.size() == 1 && bag.Instances.front().Formula->Identity() == program.Identity()

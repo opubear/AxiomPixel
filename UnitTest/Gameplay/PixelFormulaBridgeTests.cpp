@@ -451,6 +451,7 @@ void PlayerFieldBoundary() {
             GameSession session;
             Check(session.DropWoodenStick(NativeCaller::Debug).Succeeded(), "boundary player could not drop a stick");
             for (int step = 0; step < 12; ++step) session.Tick(1.f / 60, {1, false});
+            for (int step = 0; step < 40 && !session.GetDroppedItems().empty(); ++step) session.Tick(1.f / 60, {});
             const auto bag = session.GetInventory().Inspect(session.PlayerInventory());
             Check(bag.Instances.size() == 1, "boundary player could not pick up the stick");
             const auto stick = bag.Instances.front().Ref;
