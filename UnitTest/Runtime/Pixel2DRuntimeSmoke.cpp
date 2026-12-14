@@ -1275,12 +1275,37 @@ void GardenPlayGpu() {
     key(GLFW_KEY_E, false);
     const auto *refusal = session.LastAction(pixel::NativeCaller::Input);
     Require(refusal && refusal->Rejection == pixel::api::Reason::InsufficientItems, "unfunded emitter was not refused");
-    for (int64_t x = 516; x < 530; ++x) {
-        click(x, surface + 2, GLFW_MOUSE_BUTTON_RIGHT);
-        const auto *mined = session.LastAction(pixel::NativeCaller::Input);
-        Require(mined && mined->Applied() && std::get<pixel::api::MaterialResult>(mined->Result).Collected.has_value(),
-                "garden ore did not enter inventory");
-    }
+    const auto verifyLooseBlock = [&] {
+        Require(renderer, "production drop renderer missing");
+        const auto drawList = renderer->PublishedFrame().ItemDraws;
+        const auto drop = std::ranges::find(drawList, true, &ItemDraw::Block);
+        const auto &drops = session.GetDroppedItems();
+        Require(std::ranges::count(drawList, true, &ItemDraw::Block) == 1
+                && std::ranges::count_if(drops, &pixel::items::DroppedItem::IsResource) == 1,
+                "one right click must produce one resource and draw one pickup block");
+        Require(drops.back().Velocity[1] < 0, "mined block was not rising");
+        app.Engine->GetRHI()->WaitIdle();
+        const auto &scene = renderer->SceneColor(app.Engine->GetFrameState().Token.Slot);
+        const auto x = uint32_t(drop->CenterRadius[0]), y = uint32_t(drop->CenterRadius[1]);
+        Require(x < scene.Desc.Width && y < scene.Desc.Height, "mined block draw was outside the framebuffer");
+        const auto pixels = ReadColor(scene);
+        const auto offset = (size_t(y) * scene.Desc.Width + x) * 4;
+        for (size_t channel = 0; channel < 3; ++channel)
+            Require(std::abs(int(pixels[offset + channel]) - int(std::lround(drop->Color[channel] * 255))) <= 2,
+                    "loose block color did not survive GPU composition");
+    };
+    for (int depth = 0; depth <= 2; ++depth)
+        for (int64_t x = 516; x < 530; ++x) {
+            click(x, surface + depth, GLFW_MOUSE_BUTTON_RIGHT);
+            const auto *mined = session.LastAction(pixel::NativeCaller::Input);
+            const auto dropped = mined && mined->Applied() ? std::get<pixel::api::MaterialResult>(mined->Result).Dropped : std::nullopt;
+            Require(dropped && dropped->Quantity == 1,
+                    "garden excavation did not release a resource drop");
+            if (depth == 0 && x == 516)
+                verifyLooseBlock();
+        }
+    walk(517);
+    walk(528);
     tap(GLFW_KEY_TAB);
     Require(ui.IsExpanded() && !ui.Read().GuideOpen, "opening the inventory did not dismiss the guide");
     tap(GLFW_KEY_TAB);
@@ -1378,9 +1403,8 @@ void ForceGardenGameplayGpu(bool aid = false) {
         }
     };
     for (int slot = 0; slot < 4; ++slot) verifyGarden("garden-seedlings.ppm", false);
-    for (int64_t x = 516; x < 530; ++x)
-        Require(pixel::testing::SessionAccess::ExecuteAndStep(session, pixel::NativeCaller::Driver, pixel::api::MineRegion{{x, surface + 2}, {}}).Applied(),
-                "GPU garden mining failed");
+    pixel::testing::SessionAccess::GivePlayerItems(session, {{pixel::items::ItemId::Stone, 4},
+        {pixel::items::ItemId::CopperOre, 2}, {pixel::items::ItemId::Coal, 8}});
     Require(pixel::testing::SessionAccess::ExecuteAndStep(session, pixel::NativeCaller::Driver, pixel::api::PlaceDevice{{pixel::GardenDeviceX, surface - 2}}).Applied(),
             "GPU garden emitter construction failed");
     auto device = session.GetDevices().Snapshot().front();

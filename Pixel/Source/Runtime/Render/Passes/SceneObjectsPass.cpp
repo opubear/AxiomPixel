@@ -85,7 +85,7 @@ void SceneObjectsPass::Record(RHICommandList &commands, const RenderPassContext 
         commands.BindPipeline(*resources.FormulaPipeline);
         commands.BindDescriptorSet(*resources.FormulaPipeline, frame.HasWind ? *frame.WindFormulaSet : *frame.FormulaSet, 0);
     }
-    for (const auto &draw : input.ItemDraws) drawShape(draw.CenterRadius, draw.Color, 2);
+    for (const auto &draw : input.ItemDraws) drawShape(draw.CenterRadius, draw.Color, draw.Block ? 3 : 2);
     for (const auto &draw : input.ActorDraws) drawShape(draw.CenterRadius, draw.Color, 2);
     for (const auto &draw : input.FormulaDraws) drawShape(draw.CenterRadius, draw.Color, 1);
     commands.EndPass();

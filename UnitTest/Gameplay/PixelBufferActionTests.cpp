@@ -77,7 +77,7 @@ void BudgetRefusalsPreserveDomainTransactions() {
           "cross-chunk brush partially wrote before failing its reservation");
     world.SetPublicationBytes(0);
     Check(session.Execute(NativeCaller::Driver, api::MineRegion{{10, 10}, {}}).Applied()
-          && inventory.Inspect(bag).Quantity == stock.Quantity + 1,
+          && inventory.Inspect(bag).Quantity == stock.Quantity && session.GetDroppedItems().size() == 1,
           "mining did not recover after releasing pressure");
 }
 }

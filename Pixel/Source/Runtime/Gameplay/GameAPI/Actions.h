@@ -59,7 +59,7 @@ struct MaterialResult {
     Cell Target;
     std::optional<uint32_t> Before, After;
     uint32_t Changed = 0, Blocked = 0, NotReady = 0;
-    std::optional<items::ItemAmount> Collected, Consumed;
+    std::optional<items::ItemAmount> Collected, Consumed, Dropped;
 };
 struct ActivationResult {
     uint64_t WorldEpoch = 0, ActivationId = 0;

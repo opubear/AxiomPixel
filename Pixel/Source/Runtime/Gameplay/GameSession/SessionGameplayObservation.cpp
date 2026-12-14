@@ -44,6 +44,7 @@ void GameSession::CaptureInitialPlayerTools() {
 void GameSession::PublishGameplayObservation() {
     api::GameplayObservation result;
     result.Stamp = CurrentCommit();
+    result.DroppedItems.reserve(DroppedItems.size());
     for (const auto &item : DroppedItems)
         result.DroppedItems.push_back({item.Item, ActionPosition(item.Position)});
     result.WorldWill = WillMemory;

@@ -84,6 +84,7 @@ struct ItemDraw {
     std::array<float, 4> CenterRadius{};
     std::array<float, 4> Color{};
     uint64_t InstanceId = 0;
+    bool Block = false;
 };
 struct MonsterDraw {
     std::array<float, 4> Bounds{}; // framebuffer left/top/width/height

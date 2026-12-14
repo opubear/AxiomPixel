@@ -162,7 +162,7 @@ class GameSession : public api::WorldWillHost {
     api::ActionReceipt Dispatch(const api::Action &action, api::RequestKey request);
     api::Reason ActivateAt(WorldPosition target, api::RequestKey request, const items::ItemInstance *item = nullptr);
     api::ActionReceipt UseHeldItem(const api::UseHeldItem &action, api::RequestKey request);
-    void PickUpNearbyItems();
+    void StepDroppedItems();
     void RenewActionSessions();
     api::Reason AuthorizeAction(api::CallerSessionId caller, const api::Action &action) const;
     api::ActionReceipt InstallIntervention(const api::InstallIntervention &action, api::RequestKey request);

@@ -73,6 +73,7 @@ class Inventory {
     Result TransferInstance(ContainerRef source, ContainerRef destination, ItemRef item);
     const ItemInstance *FindInstance(ContainerId container, ItemRef item) const;
     bool ContainsItem(ContainerId container, ItemRef item) const;
+    bool HasRoomForOne(ContainerId container, ItemRef item) const;
     Result SetFormula(ContainerRef container, ItemRef item, const formula::process::ProgramArtifact &formula);
     ReservationResult Reserve(ContainerRef container, std::span<const ItemAmount> amounts);
     Result Release(ReservationId reservation);

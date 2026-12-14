@@ -1,4 +1,5 @@
 #include "BehaviorDecision.h"
+#include "../Support/TestAccess.h"
 #include "Runtime/Gameplay/GameSession/GameSession.h"
 #include "Runtime/Gameplay/CommittedWorldView.h"
 #include "Dev/Debug/Garden/GardenAidProgram.h"
@@ -125,8 +126,7 @@ void Step(GameSession &session) {
 
 uint64_t SetupGarden(GameSession &session) {
     Check(session.Control(NativeCaller::Driver, api::CreateForceGarden{}).Succeeded(), "create garden failed");
-    for (int64_t x = 516; x <= 521; ++x)
-        Check(session.Execute(NativeCaller::Input, api::MineRegion{{x, 514}, {}}).Applied(), "mine construction material");
+    testing::SessionAccess::GivePlayerItems(session, {{items::ItemId::Stone, 4}, {items::ItemId::CopperOre, 2}});
     const auto placed = session.Execute(NativeCaller::Input, api::PlaceDevice{{GardenDeviceX, 510}});
     Check(placed.Applied(), "place garden device");
     Check(bool(session.ApplyProcess(NativeCaller::Driver, GardenAidProgram())), "apply approved aid");

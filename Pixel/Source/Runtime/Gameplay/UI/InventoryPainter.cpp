@@ -143,8 +143,8 @@ void PaintGardenGuide(Painter &paint, const InventoryView &view) {
         paint.Text(12, 146, paint.Label("pixel.guide.stick", "Walk left for a stick. Find the cyan crystal."), TextColor);
         paint.Text(12, 159, paint.Label("pixel.guide.study", "Right-click to inspect. Shift + right-click to copy."), TextColor);
         paint.Text(12, 172, paint.Label("pixel.guide.cast", "Left-click to cast the push from your stick."), TextColor);
-        paint.Text(12, 189, paint.Label("pixel.guide.mine", "Right-click the ore strip two cells below ground."), TextColor);
-        paint.Text(12, 202, paint.Label("pixel.guide.cost", "Gather 4 stone, 2 copper ore and 8 coal."), TextColor);
+        paint.Text(12, 189, paint.Label("pixel.guide.mine", "Right-click to expose the ore strip 2 cells down."), TextColor);
+        paint.Text(12, 202, paint.Label("pixel.guide.cost", "Walk to the drops: 4 stone, 2 copper ore and 8 coal."), TextColor);
         paint.Text(12, 215, paint.Label("pixel.guide.build", "Approach the right flower. E builds its emitter."), TextColor);
         paint.Text(12, 228, paint.Label("pixel.guide.fuel", "Ctrl + right-click emitter: add 8 coal. Right-click: run."), TextColor);
         paint.Text(12, 246, paint.Label("pixel.guide.fuel_count", "Fuel") + " " + std::to_string(view.Fuel) + "   "

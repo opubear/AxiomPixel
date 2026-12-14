@@ -75,40 +75,72 @@ api::ControlReceipt GameSession::DropWoodenStick(NativeCaller caller) {
         return {api::ControlStatus::Rejected, api::Reason::Blocked, "Drop position is blocked"};
 
     items::ItemRef item;
+    if (!items::PrepareDrop(DroppedItems))
+        return {api::ControlStatus::Rejected, api::Reason::LimitExceeded, "Too many dropped items"};
     const auto created = Inventory.CreateStick(Inventory.Reference(GroundBag), DefaultPlayerProcess(), item);
     if (created == items::Result::CapacityExceeded)
         return {api::ControlStatus::Rejected, api::Reason::LimitExceeded, "Too many dropped items"};
     if (created != items::Result::Applied) throw std::logic_error("invalid ground inventory");
-    DroppedItems.push_back({item, position});
+    DroppedItems.push_back(items::LaunchDrop(item, WorldPosition::FromCell(cell, {.5, .5})));
     CommitChange();
     return {api::ControlStatus::Applied};
 }
 
-void GameSession::PickUpNearbyItems() {
-    if (!GetPlayer() || DroppedItems.empty()) return;
-    const auto &body = *GetPlayer();
-    const auto origin = body.GetWorldPosition();
-    const auto reference = origin.Cell();
-    const auto player = origin.RelativeTo(reference);
-    auto center = origin;
-    center.Local[0] += body.Size[0] * .5f;
-    center.Local[1] += body.Size[1] * .5f;
+void GameSession::StepDroppedItems() {
+    if (DroppedItems.empty())
+        return;
+    constexpr float dt = float(SimulationCoordinator::StepSeconds);
+    constexpr float attractionRange = CellsToCentimeters(3.f);
+    constexpr float collectionRange = CellsToCentimeters(.45f);
+    const auto terrain = GameWorld.ReadState();
+    const auto *player = GetPlayer();
+    if (!player) {
+        for (auto &drop : DroppedItems)
+            drop.Step(terrain, dt, std::nullopt);
+        return;
+    }
+
+    auto center = player->GetWorldPosition();
+    center.Local[0] += player->Size[0] * .5f;
+    center.Local[1] += player->Size[1] * .5f;
     center.Normalize();
-    for (auto it = DroppedItems.begin(); it != DroppedItems.end();) {
-        const auto point = it->Position.RelativeTo(reference);
-        const float dx = point[0] - std::clamp(point[0], player[0], player[0] + body.Size[0]);
-        const float dy = point[1] - std::clamp(point[1], player[1], player[1] + body.Size[1]);
-        if (std::hypot(dx, dy) > CellsToCentimeters(2.f)
-            || FormulaWorldAdapter::Sweep(GameWorld, center, it->Position).Kind != FormulaContactKind::None) {
-            ++it;
-            continue;
+    const auto reference = center.Cell();
+    const auto target = center.RelativeTo(reference);
+    const auto offsetToPlayer = [&](const items::DroppedItem &drop) {
+        const auto point = drop.Position.RelativeTo(reference);
+        return std::array{target[0] - point[0], target[1] - point[1]};
+    };
+    const auto unobstructed = [&](const items::DroppedItem &drop) {
+        return FormulaWorldAdapter::Sweep(GameWorld, drop.Position, center, 0).Kind == FormulaContactKind::None;
+    };
+
+    for (auto &drop : DroppedItems) {
+        std::optional<std::array<float, 2>> pull;
+        if (!drop.PickupDelay) {
+            const auto offset = offsetToPlayer(drop);
+            const auto dx = std::max(0.f, std::abs(offset[0]) - player->Size[0] * .5f);
+            const auto dy = std::max(0.f, std::abs(offset[1]) - player->Size[1] * .5f);
+            if (std::hypot(dx, dy) <= attractionRange && Inventory.HasRoomForOne(PlayerBag, drop.Item) && unobstructed(drop))
+                pull = offset;
         }
-        const auto transfer = Inventory.TransferInstance(Inventory.Reference(GroundBag), Inventory.Reference(PlayerBag), it->Item);
-        if (transfer == items::Result::CapacityExceeded) { ++it; continue; }
-        if (transfer != items::Result::Applied) throw std::logic_error("dropped item is missing from its inventory");
-        it = DroppedItems.erase(it);
+        drop.Step(terrain, dt, pull);
     }
 }
+
+    std::erase_if(DroppedItems, [&](const auto &drop) {
+        if (drop.PickupDelay)
+            return false;
+        const auto offset = offsetToPlayer(drop);
+        if (std::hypot(offset[0], offset[1]) > collectionRange
+            || !Inventory.HasRoomForOne(PlayerBag, drop.Item) || !unobstructed(drop))
+            return false;
+        const items::ItemAmount amount{drop.Item.Item, 1};
+        const auto transfer = drop.IsResource() ? Inventory.Add(Inventory.Reference(PlayerBag), {&amount, 1})
+            : Inventory.TransferInstance(Inventory.Reference(GroundBag), Inventory.Reference(PlayerBag), drop.Item);
+        if (transfer != items::Result::Applied)
+            throw std::logic_error("preflighted dropped item transfer failed");
+        return true;
+    });
 
 ApplyProgramResult GameSession::CopyGardenFormula(uint64_t epoch, api::Cell source,
                                                 std::optional<items::ItemRef> held, uint64_t version) {

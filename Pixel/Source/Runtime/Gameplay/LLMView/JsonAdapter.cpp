@@ -698,6 +698,8 @@ Json ToJson(const api::ActionReceipt &receipt) {
                       {"blocked", value.Blocked}, {"notReady", value.NotReady}};
             if (value.Before) data["before"] = *value.Before;
             if (value.After) data["after"] = *value.After;
+            if (value.Dropped)
+                data["dropped"] = {{"itemId", uint32_t(value.Dropped->Item)}, {"quantity", value.Dropped->Quantity}};
             result["result"] = std::move(data);
         },
         [&](const api::ActivationResult &value) {

@@ -37,7 +37,7 @@ void GameSession::RestoreGameplayData(const GameplaySaveData &data, const std::s
         throw WorldStorageError("checkpoint missing player or player inventory");
     PlayerBag = data.PlayerBag;
     LastAim = data.LastAim;
-    Formulas.BindPlayerInventory(Inventory, PlayerBag);
+    Formulas.BindPlayerDrops(DroppedItems);
     Formulas.RestoreState(data.Programs);
     GroundBag = data.GroundBag;
     DroppedItems = data.DroppedItems;
@@ -58,12 +58,21 @@ void GameSession::RestoreGameplayData(const GameplaySaveData &data, const std::s
         throw WorldStorageError("invalid ground inventory");
     const auto ground = Inventory.Inspect(GroundBag);
     if (!ground.Stacks.empty() || ground.Capacity != items::Inventory::MaximumInstancesPerContainer
-        || ground.Instances.size() != DroppedItems.size())
+        || DroppedItems.size() > items::DroppedItem::MaximumCount)
         throw WorldStorageError("ground inventory and dropped items disagree");
     std::set<uint64_t> drops;
-    for (const auto &drop : DroppedItems)
-        if (!Inventory.FindInstance(GroundBag, drop.Item) || !drops.insert(drop.Item.Instance).second)
+    for (const auto &drop : DroppedItems) {
+        if (!drop.HasValidMotion())
+            throw WorldStorageError("invalid dropped item motion");
+        if (drop.IsResource()) {
+            if (!items::IsKnown(drop.Item.Item) || !items::Definition(drop.Item.Item).BlockMaterial)
+                throw WorldStorageError("invalid dropped resource");
+        } else if (!Inventory.FindInstance(GroundBag, drop.Item) || !drops.insert(drop.Item.Instance).second) {
             throw WorldStorageError("missing or duplicated dropped item");
+        }
+    }
+    if (ground.Instances.size() != drops.size())
+        throw WorldStorageError("ground inventory and dropped tools disagree");
     GameWorld.RestoreFieldSources(data.FieldSources);
     const auto processes = Formulas.InspectProcesses();
     std::set<uint64_t> containers{PlayerBag.Value, GroundBag.Value};

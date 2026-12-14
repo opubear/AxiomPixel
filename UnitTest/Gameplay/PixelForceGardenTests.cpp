@@ -215,7 +215,10 @@ void VerifyDeviceSupplyAndFuel() {
     Check(!session.Execute(NativeCaller::Driver,
         api::MineRegion{{522, surface + 2}, uint32_t(CellTypeId::CoalOre)}).Applied()
         && session.GetInventory().Inspect(session.PlayerInventory()) == inventoryAfterVein,
-        "mined coal was collected twice from an already empty seam cell");
+        "mined coal dropped twice from an already empty seam cell");
+    Check(std::ranges::count_if(session.GetDroppedItems(), &DroppedItem::IsResource) == 22,
+          "mining the prepared garden seam did not create every drop");
+    testing::SessionAccess::GivePlayerItems(session, {{ItemId::Stone, 4}, {ItemId::CopperOre, 2}, {ItemId::Coal, 16}});
     const auto coalBeforeSupply = Quantity(session.GetInventory().Inspect(session.PlayerInventory()), ItemId::Coal);
 
     const auto placed = session.Execute(NativeCaller::Driver, api::PlaceDevice{{GardenDeviceX, surface - 2}});
@@ -409,6 +412,7 @@ void VerifyPersistenceAndCrystalClear() {
         Check(session.GetWorld().GetCell(522, state.State.SurfaceY + 2).Type == CellTypeId::Air,
             "mined seam cell remained present before checkpoint");
 
+        testing::SessionAccess::GivePlayerItems(session, {{ItemId::Stone, 4}, {ItemId::CopperOre, 2}, {ItemId::Coal, 3}});
         const auto placed = session.Execute(NativeCaller::Driver, api::PlaceDevice{{GardenDeviceX, state.State.SurfaceY - 2}});
         Check(placed.Applied(), "persistence fixture device placement failed");
         auto device = std::get<api::DeviceChanged>(placed.Result).Device;

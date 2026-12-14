@@ -57,8 +57,7 @@ api::GameplayObservation Snapshot(GameSession &session) {
 uint64_t SetupGarden(GameSession &session) {
     Check(session.Control(NativeCaller::Driver, api::CreateForceGarden{}).Succeeded(), "create garden");
     Check(session.Execute(NativeCaller::Input, api::ObserveForce{{GardenCrystalX, 508}}).Applied(), "discover crystal");
-    for (int64_t x = 516; x <= 521; ++x)
-        Check(session.Execute(NativeCaller::Input, api::MineRegion{{x, 514}, {}}).Applied(), "mine build cost");
+    testing::SessionAccess::GivePlayerItems(session, {{items::ItemId::Stone, 4}, {items::ItemId::CopperOre, 2}});
     const auto placed = session.Execute(NativeCaller::Input, api::PlaceDevice{{GardenDeviceX, 510}});
     Check(placed.Applied(), "build device");
     Check(bool(session.ApplyProcess(NativeCaller::Driver, GardenAidProgram())), "apply aid program");

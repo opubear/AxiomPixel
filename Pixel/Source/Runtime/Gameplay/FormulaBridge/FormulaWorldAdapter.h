@@ -17,7 +17,7 @@ struct FormulaContact {
     bool IsHit() const { return Kind == FormulaContactKind::Solid || Kind == FormulaContactKind::Actor; }
 };
 struct FormulaDigResult {
-    uint32_t Applied = 0, Blocked = 0, NotReady = 0, InventoryFull = 0;
+    uint32_t Applied = 0, Blocked = 0, NotReady = 0, DropLimit = 0;
 };
 enum class FormulaWindResult { Applied, ZeroRadius, BelowResolution, ZeroImpulse, Unavailable, BackendUnsupported, GridUnsupported };
 
@@ -29,7 +29,7 @@ class FormulaWorldAdapter {
     static FormulaContact Sweep(const World &world, WorldPosition from, WorldPosition to, double radius = BoltRadius,
                                 std::span<const ActorSnapshot> actors = {});
     static FormulaDigResult Dig(World &world, WorldPosition position, double radius,
-                                const std::optional<MiningCollector> &collector = std::nullopt);
+                                std::vector<items::DroppedItem> *drops = nullptr);
     static FormulaWindResult Wind(World &world, WorldPosition position, double radius, FormulaVector velocity);
     static FormulaWindResult WindAvailability(const World &world, WorldPosition position);
     static const char *WindResultName(FormulaWindResult result);

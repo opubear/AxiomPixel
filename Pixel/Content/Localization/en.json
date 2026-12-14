@@ -43,8 +43,8 @@
     "pixel.guide.stick": "Walk left for a stick. Find the cyan crystal.",
     "pixel.guide.study": "Right-click to inspect. Shift + right-click to copy.",
     "pixel.guide.cast": "Left-click to cast the push from your stick.",
-    "pixel.guide.mine": "Right-click the ore strip two cells below ground.",
-    "pixel.guide.cost": "Gather 4 stone, 2 copper ore and 8 coal.",
+    "pixel.guide.mine": "Right-click to expose the ore strip 2 cells down.",
+    "pixel.guide.cost": "Walk to the drops: 4 stone, 2 copper ore and 8 coal.",
     "pixel.guide.build": "Approach the right flower. E builds its emitter.",
     "pixel.guide.fuel": "Ctrl + right-click emitter: add 8 coal. Right-click: run.",
     "pixel.guide.fuel_count": "Fuel",
@@ -89,3 +89,4 @@
     "pixel.guide.result.Create.NotReady": "Finish the pending step and retry"
   }
 }
+    "pixel.guide.result.Dropped": "Dropped. Walk near it to pick it up.",

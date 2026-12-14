@@ -146,7 +146,7 @@ FormulaContact FormulaWorldAdapter::Sweep(const World &world, WorldPosition from
 }
 
 FormulaDigResult FormulaWorldAdapter::Dig(World &world, WorldPosition position, double radius,
-                                         const std::optional<MiningCollector> &collector) {
+                                         std::vector<items::DroppedItem> *drops) {
     position.Normalize();
     if (!std::isfinite(radius) || radius < 0 || radius > 16)
         throw std::invalid_argument("invalid formula dig radius");
@@ -168,11 +168,11 @@ FormulaDigResult FormulaWorldAdapter::Dig(World &world, WorldPosition position, 
                 ++result.NotReady;
                 continue;
             }
-            switch (MineCell(world, cell, collector).Status) {
+            switch (MineCell(world, cell, drops).Status) {
             case MiningStatus::Applied: ++result.Applied; break;
             case MiningStatus::Blocked: ++result.Blocked; break;
             case MiningStatus::NotReady: ++result.NotReady; break;
-            case MiningStatus::InventoryFull: ++result.InventoryFull; break;
+            case MiningStatus::DropLimit: ++result.DropLimit; break;
             }
         }
     }

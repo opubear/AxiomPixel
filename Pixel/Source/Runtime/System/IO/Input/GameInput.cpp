@@ -119,7 +119,8 @@ void GameInput::ShowActionFeedback(const api::ActionReceipt &receipt, std::strin
         PendingFeedback = receipt.Key;
         return;
     }
-    const auto *status = receipt.Applied() ? "OK" : api::ReasonName(receipt.Rejection);
+    const auto *material = std::get_if<api::MaterialResult>(&receipt.Result);
+    const auto *status = receipt.Applied() ? (material && material->Dropped ? "Dropped" : "OK") : api::ReasonName(receipt.Rejection);
     SetGuideFeedback(status, status, std::move(operation));
 }
 
@@ -238,7 +239,7 @@ void GameInput::WorldRightClick(api::Cell target, int mods) {
     if (view.GardenCrystalEnabled && view.Epoch == Session.WorldEpoch() && view.GardenSurface
         && target.X >= GardenCrystalX - 2 && target.X <= GardenCrystalX + 1
         && target.Y >= *view.GardenSurface - 6 && target.Y <= *view.GardenSurface - 3
-        && material && !MiningYield(material->Type)) {
+        && material && !MiningItem(material->Type)) {
         const api::Cell source{GardenCrystalX, *view.GardenSurface - 4};
         if (mods & int(Mod::MOD_SHIFT)) {
             const auto result = Session.CopyGardenFormula(view.Epoch, source, UI.HeldItem(), view.QuickSlots[view.Selected].FormulaVersion);

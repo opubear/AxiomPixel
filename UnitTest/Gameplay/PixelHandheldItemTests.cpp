@@ -45,6 +45,7 @@ void DropPickupUseAndPublication() {
     const auto frozen = *presentation.PublishedGameplay();
     for (int i = 0; i < 12; ++i) session.Tick(1.f / 60, {1, false});
     Check(session.GetDroppedItems().empty() && session.GetInventory().ContainsItem(session.PlayerInventory(), drop.Item),
+    for (int i = 0; i < 40 && !session.GetDroppedItems().empty(); ++i) session.Tick(1.f / 60, {});
           "walking near the stick did not pick it up");
     publish(frame);
     Check(frame.ItemDraws.empty() && frozen.DroppedItems.size() == 1, "pickup mutated an old frame or left the item visible");
@@ -159,7 +160,9 @@ void IndependentProgramsAndCheckpoint() {
     GameSession restored;
     testing::SessionAccess::RestoreGameplay(restored, decoded, session.CurrentCommit().WorldId);
     Check(restored.GetInventory().Inspect(restored.PlayerInventory()) == inventory.Inspect(session.PlayerInventory())
-        && restored.GetDroppedItems().front().Item == session.GetDroppedItems().front().Item,
+        && restored.GetDroppedItems().front().Item == session.GetDroppedItems().front().Item
+        && restored.GetDroppedItems().front().Velocity == session.GetDroppedItems().front().Velocity
+        && restored.GetDroppedItems().front().PickupDelay == session.GetDroppedItems().front().PickupDelay,
           "checkpoint lost item identity, formula or location");
     restored.BeginFrame();
     Check(Use(restored, second).Applied(), "restored stick cannot cast");
@@ -191,7 +194,7 @@ void FullBagAndQueuedUse() {
     session.EnableSimulationThread();
     const auto queued = Use(session, drop.Item);
     Check(queued.Queued() && session.GetFormulaRuntime().Projectiles().empty(), "queued use ran before the simulation step");
-    session.Tick(1.f / 60, {});
+    for (int i = 0; i < 40 && !session.GetDroppedItems().empty(); ++i) session.Tick(1.f / 60, {});
     Check(session.FindAction(queued.Key)->Applied() && session.GetFormulaRuntime().Projectiles().size() == 1,
           "queued held-item use was lost or repeated");
 }
@@ -225,7 +228,7 @@ void LegacyProgramMigration() {
             auto &bag = testing::SessionAccess::Inventory(restored);
             const std::array one{ItemAmount{ItemId::Soil, 1}};
             bag.Consume(bag.Reserve(bag.Reference(restored.PlayerInventory()), one).Id);
-            restored.Tick(1.f / 60, {});
+            for (int i = 0; i < 40 && !restored.GetDroppedItems().empty(); ++i) restored.Tick(1.f / 60, {});
         }
         const auto bag = restored.GetInventory().Inspect(restored.PlayerInventory());
         Check(bag.Instances.size() == 1 && bag.Instances.front().Formula->Identity() == program.Identity()

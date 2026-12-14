@@ -19,7 +19,7 @@ const auto result = session.Execute(pixel::NativeCaller::Driver,
 
 ## 领域动作
 
-- MineRegion 开采一格，提供可选期望材料，返回实际前后材料及 changed/blocked/notReady 计数与 Collected 物品。缺失格先返回 NotReady，再比较材料前置条件；水和空气不可开采。M4.2 在同一提交段将产物收入玩家背包，InventoryFull 保留材料且不增加提交版本。
+- MineRegion 开采一格，提供可选期望材料，返回前后材料、changed/blocked/notReady 和 Dropped 产物。缺失格先返回 NotReady，再比较材料条件。地面掉落槽用尽时保留地形并返回 LimitExceeded。右键回收火把使用 Collected，满包保留火把。[开采合同](../../.awtcontext/GlobalDoc/Items.md#开采与放置)
 - PlaceMaterial 支持十四类资源的规范放置材料，检查空气、所有角色和设备占用，不覆盖水，不新增距离或模拟窗口限制。消耗一份映射资源；缺料返回 InsufficientItems，成功回执包含 Consumed。所有原生来源使用相同资源规则。库存合同与保存边界见[物品库存](../../.awtcontext/GlobalDoc/Items.md)。
 - UseHeldItem 是玩家左键入口，携带点击时ItemRef和目标；执行时重新验证拥有／可用数量，再通过HandheldItem使用木棍或共享BlockItem。方块在身体前方一格放置。规则与独立构式身份见[手持物品合同](../../.awtcontext/GlobalDoc/HandheldItems.md)。
 - ActivateProgram 仅供Debug／Driver工作台夹具，Input拒绝此绕过手持物的入口；核验当前 ProgramRef、连续目标、会话阶段、发射路径和既有额度；返回本次激活身份和当前运行数量。Empty/延迟程序成功时可以没有球。拒绝发射不会改变上次成功瞄准方向。
@@ -38,7 +38,7 @@ GameAPI动作边界保留 int64 cell 和 [0,1) double offset；游戏内部连�
 
 `ApplyProgram` 是依赖Formula的游戏适配入口，返回新ProgramRef或分析诊断，不依赖编辑草稿。Apply/Clear在预算等待期间拒绝，保留当前运行状态；Clear不触发后代，也不退还本帧已退休风额度。现存实例及延迟/命中后代保留原程序版本。
 
-GameInput负责事件筛选、鼠标按住状态、按事件尺寸选格和请求转换，持续玩家移动意图仍按固定步采样，清理已施加输入经Session。Debug的Game actions折叠区可输入Cell X/Y后开采、放置或向格中心激活，显示Input和Debug的最近回执；风、保存、暂停、单步、生成设置和Formula工具栏均使用对应端口。相机、草稿、面板、外观继续由各自模块管理。
+GameInput负责事件筛选、鼠标按住状态、按事件尺寸选格和请求转换，持续玩家移动意图仍按固定步采样，清理已施加输入经Session。F2 的 Terrain tools 可输入 Cell X/Y 后开采或放置，并显示最近的调试回执。风、保存、暂停、单步、生成设置和构式工具均使用对应端口。相机、草稿、面板、外观继续由各自模块管理。
 
 ### 鼠标按住与左键持续触发（2026-11-14）
 

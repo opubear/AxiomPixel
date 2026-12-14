@@ -2,6 +2,7 @@
 #include "Actions.h"
 #include "Runtime/Gameplay/Garden/ForceGarden.h"
 #include "Runtime/Gameplay/Authority/AuthorityState.h"
+#include "Runtime/Gameplay/Items/DroppedItem.h"
 #include "WorldWillState.h"
 #include <string_view>
 #include <vector>
@@ -65,7 +66,8 @@ struct DroppedItemObservation {
 struct GameplayObservation {
     // Includes the full prayer archive plus maximum devices, containers,
     // processes and fields, including retained vector/string capacity.
-    static constexpr uint64_t MaximumRetainedBytes = 192 * 1024;
+    static constexpr uint64_t MaximumRetainedBytes = 192 * 1024
+        + items::DroppedItem::MaximumCount * sizeof(DroppedItemObservation);
     CommitStamp Stamp;
     std::vector<InventoryObservation> Inventories;
     std::vector<DeviceObservation> Devices;

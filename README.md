@@ -15,7 +15,7 @@
 | [知识、世界意志与自主权](.awtcontext/GlobalDoc/SystemsWorldWill.md) | 授权观测、知识历史、离线PseudoLLM祈祷、受限干预与保护撤销 |
 | [画面、交互与内容资源](.awtcontext/GlobalDoc/SystemsPresentation.md) | 群落背景/装饰、人物怪物动画、火把光照、原生库存UI与显示缩放 |
 
-规划中的通用装备与资源掉落、完整居民生活、真实网络模型等尚未交付，决策与依赖见 [产品现状与待办](.awtcontext/GlobalDoc/ProductStatus.md)。2026-10 的 [架构规划](Docs/Architecture/GameplayArchitecturePlan.md) 和阶段验收归入历史依据，不是当前路线图或当前测试结果。
+通用装备、怪物战利品、完整居民生活和真实网络模型仍在规划中。开采资源已经可以掉落和拾取。决策与依赖见 [产品现状与待办](.awtcontext/GlobalDoc/ProductStatus.md)。2026-10 的 [架构规划](Docs/Architecture/GameplayArchitecturePlan.md) 和阶段验收归入历史依据。
 
 ## 工程架构与模块
 
@@ -161,14 +161,14 @@ M2.2 已加入[可协商的关闭请求](Docs/Architecture/CloseRequests.md)：�
 | Escape | 编辑调试文本时先取消编辑。游戏内优先收起育圃指南或背包，再开关游戏菜单。点击菜单中的 `Quit game` 退出 |
 | 1–7 / 快捷格左键 | 选择左上角常驻的7个快捷格，退出元素笔刷/设备布置；背包中点击物品绑定到当前快捷格 |
 | Shift+2 / Shift+3 / Shift+4，Shift+1 | 选择水 / 蒸汽 / 火调试笔刷，左键投放，按住持续投放。Shift+1恢复普通工具，F2也可选择笔刷 |
-| 右键 / Shift＋右键 | 火把回收 / 点灭切换，设备启停 / 回收，其他位置开采材料 |
+| 右键 / Shift＋右键 | 火把回收 / 点灭切换，设备启停 / 回收，其他位置开采材料。每个开采的资源方块掉落一个物品，走近时会飞向玩家并自动拾取 |
 | B | 切换设备布置工具。开启时左键放置推力发生器，按住并移动鼠标可持续尝试放置 |
 | F1 | 材料 / 合成力场方向视图 |
 | F2 | 显示或隐藏Pixel Debug；`Drop wooden stick`在右侧掉落默认构式木棍，走近自动拾取 |
 | F4 | 显示或隐藏Formula Editor，预设／源码应用到当前手持木棍 |
 | R | 创建新世界，重置视角；默认临时会话丢弃当前进度，保留显示/控制模式 |
 
-默认使用普通角色。按 G 查看育圃指南，回车确认新建育圃。向左拾取木棍，在晶体旁右键观察、Shift+右键复制，再左键施放。右键开采矿带，靠近家园花床后按 E 建造，Ctrl+右键发生器补 8 煤、右键启停。指南显示燃料及开花进度。 [育圃玩法](.awtcontext/GlobalDoc/ForceGarden.md)
+默认使用普通角色。按 G 查看育圃指南，回车确认新建育圃。向左拾取木棍，在晶体旁右键观察、Shift+右键复制，再左键施放。右键挖开矿带并走近拾取掉落物，靠近家园花床后按 E 建造，Ctrl+右键发生器补 8 煤、右键启停。指南显示燃料及开花进度。 [育圃玩法](.awtcontext/GlobalDoc/ForceGarden.md)
 
 用 `PIXEL_PLAYER_PROFILE=debug ./run-debug.sh` 选择调试角色，背包第 1 格是一根木棍，第 2 格是 1000 支火把，快捷键分别为 `1` 和 `2`。选中火把后，左键点地面放置，右键取回。F2 的 `Day / night and seasons` 可切到夜间观察遮挡。 [火把与局部光照](.awtcontext/GlobalDoc/LocalLighting.md)
 

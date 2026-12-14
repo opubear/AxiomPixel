@@ -103,7 +103,7 @@ std::string EncodeHandheldItems(const GameplaySaveData &state) {
     for (const auto &drop : state.DroppedItems) {
         out << uint32_t(drop.Item.Item) << ' ' << drop.Item.Instance << ' ';
         WritePosition(out, drop.Position);
-        out << '\n';
+        out << drop.Velocity[0] << ' ' << drop.Velocity[1] << ' ' << drop.PickupDelay << '\n';
     }
     for (const auto &container : state.Inventory.Containers) {
         out << container.Instances.size() << '\n';
@@ -118,14 +118,18 @@ std::string EncodeHandheldItems(const GameplaySaveData &state) {
     return std::move(out).str();
 }
 
-void ReadHandheldItems(std::istream &in, GameplaySaveData &state) {
+void ReadHandheldItems(std::istream &in, GameplaySaveData &state, uint32_t version) {
     ReadAll(in, state.Inventory.NextInstance, state.GroundBag.Value);
-    state.DroppedItems.resize(Count(in, items::Inventory::MaximumInstancesPerContainer));
+    state.DroppedItems.resize(Count(in, version == 1 ? items::Inventory::MaximumInstancesPerContainer : items::DroppedItem::MaximumCount));
     for (auto &drop : state.DroppedItems) {
         uint32_t kind;
         ReadAll(in, kind, drop.Item.Instance);
         drop.Item.Item = items::ItemId(kind);
         drop.Position = ReadPosition(in);
+        if (version >= 2)
+            ReadAll(in, drop.Velocity[0], drop.Velocity[1], drop.PickupDelay);
+        else if (drop.IsResource())
+            throw WorldStorageError("legacy checkpoint contains a dropped resource");
     }
     for (auto &container : state.Inventory.Containers) {
         container.Instances.resize(Count(in, items::Inventory::MaximumInstancesPerContainer));
@@ -208,7 +212,7 @@ std::string EncodeGameplayState(const GameplaySaveData &state) {
             << ' ' << entry.Actor.Value << '\n';
     for (const auto &actor : population.Dormant) WriteActor(out, actor);
     const auto tools = EncodeHandheldItems(state);
-    out << "HandheldItems 1 " << tools.size() << '\n' << tools;
+    out << "HandheldItems 2 " << tools.size() << '\n' << tools;
     auto payload = out.str();
     if (payload.size() > MaximumGameplayBytes) throw WorldStorageError("oversized gameplay checkpoint");
     return payload;
@@ -310,18 +314,19 @@ GameplaySaveData DecodeGameplayState(std::string_view payload) {
     } else {
         state.Population.Version = 0;
     }
-    if (version == 6) ReadHandheldItems(in, state);
+    if (version == 6) ReadHandheldItems(in, state, 1);
     if (version >= 7) {
         std::string tag;
         uint32_t blockVersion;
         ReadAll(in, tag, blockVersion);
-        if (tag != "HandheldItems" || blockVersion != 1) throw WorldStorageError("unsupported handheld item block");
+        if (tag != "HandheldItems" || blockVersion < 1 || blockVersion > 2)
+            throw WorldStorageError("unsupported handheld item block");
         const auto length = Count(in, MaximumGameplayBytes);
         if (in.get() != '\n' || length > payload.size()) throw WorldStorageError("invalid handheld item block length");
         std::string block(length, '\0');
         if (!in.read(block.data(), length)) throw WorldStorageError("truncated handheld item block");
         std::istringstream contents(std::move(block));
-        ReadHandheldItems(contents, state);
+        ReadHandheldItems(contents, state, blockVersion);
         contents >> std::ws;
         if (!contents.eof()) throw WorldStorageError("unexpected handheld item block data");
     }

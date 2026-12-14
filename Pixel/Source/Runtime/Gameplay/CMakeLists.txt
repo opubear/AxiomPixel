@@ -15,7 +15,7 @@ target_link_libraries(PixelFormulaBridge PUBLIC PixelWorld PixelItems PixelActor
 
 add_library(PixelGameplay STATIC
     Garden/ForceGarden.cpp
-    Items/ItemActions.cpp
+    Items/ItemActions.cpp Items/DroppedItem.cpp
     Ecology/RegionalPopulation.cpp
     GameSession/GameSession.cpp GameSession/LaunchSettings.cpp GameSession/MonsterSpawning.cpp GameSession/SessionSimulation.cpp CommittedWorldView.cpp GameSession/SessionPublication.cpp Actions/GameActions.cpp
     Construction/DeviceActions.cpp Construction/DeviceRuntime.cpp

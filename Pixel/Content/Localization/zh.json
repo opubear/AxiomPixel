@@ -43,8 +43,8 @@
     "pixel.guide.stick": "向左走，拾起木棍，找到青色晶体。",
     "pixel.guide.study": "右键晶体观察，再用 Shift + 右键将构式装入木棍。",
     "pixel.guide.cast": "左键朝目标施放木棍中的推力构式。",
-    "pixel.guide.mine": "右键开采地面下两格处的矿石带。",
-    "pixel.guide.cost": "采集 4 份石头、2 份铜矿和 8 份煤。",
+    "pixel.guide.mine": "右键挖开地面，露出地下两格的矿带。",
+    "pixel.guide.cost": "走近掉落物，拾取 4 石头、2 铜矿和 8 煤。",
     "pixel.guide.build": "靠近右侧花床，按 E 建造推力发生器。",
     "pixel.guide.fuel": "Ctrl + 右键设备补 8 份煤，再右键启动。",
     "pixel.guide.fuel_count": "燃料",
@@ -89,3 +89,4 @@
     "pixel.guide.result.Create.NotReady": "请等待当前操作结算后再试"
   }
 }
+    "pixel.guide.result.Dropped": "已掉落，走近拾取",

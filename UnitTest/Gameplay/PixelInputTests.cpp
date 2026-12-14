@@ -193,8 +193,7 @@ void PendingResetKeepsView() {
 }
 void MouseEditing() {
     Fixture f;
-    Require(f.Session.Execute(pixel::NativeCaller::Driver, pixel::api::MineRegion{{520, 512}, {}}).Applied(),
-            "mouse fixture needs one soil item");
+    pixel::testing::SessionAccess::GivePlayerItems(f.Session, {{pixel::items::ItemId::Soil, 1}});
     auto &world = pixel::testing::SessionAccess::World(f.Session);
     f.Camera.GetCamera().SetWorldPosition(pixel::WorldPosition::FromCells(100, 100));
     f.Camera.SetFramebufferSize({1600, 1200});
@@ -600,26 +599,26 @@ void CrystalForegroundInput() {
     const auto rightClick = [&](Mod mods = {}) {
         f.Input.OnMouseButtonEvent(MouseButton::MOUSE_BUTTON_RIGHT, ButtonAction::ACTION_PRESS, int(mods), pointer);
     };
-    const auto collected = [&](items::ItemId item) {
+    const auto materialResult = [&] {
         const auto *receipt = f.Session.LastAction(NativeCaller::Input);
         const auto *result = receipt ? std::get_if<api::MaterialResult>(&receipt->Result) : nullptr;
-        return result && result->Target == clicked && result->Collected == items::ItemAmount{item, 1};
+        Require(result && result->Target == clicked, "unexpected foreground material action");
+        return *result;
     };
     auto &world = testing::SessionAccess::World(f.Session);
     world.SetCell(clicked.X, clicked.Y, {CellTypeId::Stone});
     rightClick();
-    Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::Air && collected(items::ItemId::Stone),
+    Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::Air && materialResult().Dropped == items::ItemAmount{items::ItemId::Stone, 1},
             "crystal intercepted foreground mining");
 
     world.SetCell(clicked.X, clicked.Y, {CellTypeId::LitTorch});
     rightClick(Mod::MOD_SHIFT);
     Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::UnlitTorch, "crystal intercepted torch toggle");
     rightClick();
-    Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::Air && collected(items::ItemId::Torch),
+    Require(world.GetCell(clicked.X, clicked.Y).Type == CellTypeId::Air && materialResult().Collected == items::ItemAmount{items::ItemId::Torch, 1},
             "crystal intercepted torch pickup");
 
-    for (int x = 516; x < 530; ++x)
-        Require(f.Session.Execute(NativeCaller::Input, api::MineRegion{{x, surface + 2}, {}}).Applied(), "emitter stock missing");
+    testing::SessionAccess::GivePlayerItems(f.Session, {{items::ItemId::Stone, 4}, {items::ItemId::CopperOre, 2}, {items::ItemId::Coal, 8}});
     Require(f.Session.Execute(NativeCaller::Input, api::PlaceDevice{clicked}).Applied(), "foreground emitter setup failed");
     rightClick(Mod::MOD_CONTROL);
     Require(f.Session.GetDevices().Snapshot().front().Fuel == 8, "crystal intercepted emitter supply");
@@ -717,7 +716,12 @@ void OrdinaryGardenTrail() {
     frame();
     f.Input.RefreshActionFeedback();
     Require(f.UI.Read().GuideReceipt == "InsufficientItems", "missing cost did not surface");
-    for (int x = 516; x < 530; ++x) click(x, y + 2, MouseButton::MOUSE_BUTTON_RIGHT);
+    for (int depth = 0; depth <= 2; ++depth)
+        for (int x = 516; x < 530; ++x)
+            click(x, y + depth, MouseButton::MOUSE_BUTTON_RIGHT);
+    Require(f.UI.Read().GuideReceiptKey == "Dropped", "mining receipt did not describe the loose resource");
+    walk(517);
+    walk(528);
     f.KeyEvent(Key::KEY_TAB);
     f.KeyEvent(Key::KEY_TAB);
     Require(!f.UI.IsExpanded() && !f.UI.Read().GuideOpen, "checking stock did not close the guide");

@@ -255,20 +255,29 @@ api::ActionReceipt GameSession::Dispatch(const api::Action &action, api::Request
                 }
                 if (receipt.Rejection == api::Reason::None) {
                     if constexpr (std::is_same_v<T, api::MineRegion>) {
-                        const auto mined = MineCell(GameWorld, {value.Target.X, value.Target.Y}, MiningCollector{Inventory, PlayerBag});
-                        switch (mined.Status) {
-                        case MiningStatus::Applied:
-                            result.Collected = mined.Yield;
-                            break;
-                        case MiningStatus::Blocked:
-                            receipt.Rejection = api::Reason::Blocked;
-                            break;
-                        case MiningStatus::InventoryFull:
-                            receipt.Rejection = api::Reason::InventoryFull;
-                            break;
-                        case MiningStatus::NotReady:
-                            receipt.Rejection = api::Reason::WaitingForBudget;
-                            break;
+                        const CellCoord cell{value.Target.X, value.Target.Y};
+                        if (IsTorch(before->Type)) {
+                            const items::ItemAmount torch{items::ItemId::Torch, 1};
+                            if (!GameWorld.TryPrepareMaterialWrite({cell.X, cell.Y, 1, 1})) {
+                                receipt.Rejection = api::Reason::WaitingForBudget;
+                            } else {
+                                const auto recovered = Inventory.Add(Inventory.Reference(PlayerBag), {&torch, 1});
+                                if (recovered == items::Result::CapacityExceeded) {
+                                    receipt.Rejection = api::Reason::InventoryFull;
+                                } else {
+                                    if (recovered != items::Result::Applied || GameWorld.TryRemoveMaterial(cell.X, cell.Y) != CellEditResult::Applied)
+                                        throw std::logic_error("preflighted torch recovery failed");
+                                    result.Collected = torch;
+                                }
+                            }
+                        } else {
+                            const auto mined = MineCell(GameWorld, cell, &DroppedItems);
+                            switch (mined.Status) {
+                            case MiningStatus::Applied: result.Dropped = mined.Yield; break;
+                            case MiningStatus::Blocked: receipt.Rejection = api::Reason::Blocked; break;
+                            case MiningStatus::DropLimit: receipt.Rejection = api::Reason::LimitExceeded; break;
+                            case MiningStatus::NotReady: receipt.Rejection = api::Reason::WaitingForBudget; break;
+                            }
                         }
                     } else if constexpr (std::is_same_v<T, api::ToggleTorch>) {
                         const CellCoord cell{value.Target.X, value.Target.Y};
