@@ -1,6 +1,12 @@
 #include "GameSession.h"
 
 namespace pixel {
+void GameSession::InstallLbmCompute(std::unique_ptr<LbmCompute> compute) {
+    if (Worker)
+        throw std::logic_error("install wind compute before starting simulation");
+    GameWorld.InstallLbmCompute(std::move(compute));
+}
+
 void GameSession::EnableSimulationThread() {
     if (!Worker) Worker = std::make_unique<SimulationWorker>();
 }

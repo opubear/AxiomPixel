@@ -129,6 +129,15 @@ void World::ConfigureWindStrategy(uint32_t endRow, const WindStrategySettings &s
     FiniteWindRows = endRow;
 }
 
+void World::InstallLbmCompute(std::unique_ptr<LbmCompute> compute) {
+    if (WindCompute)
+        throw std::logic_error("wind compute already installed");
+    WindCompute = std::move(compute);
+    // A persistent session may have restored LBM before the RHI was initialized.
+    if (WindCompute && WindSettings.Kind == WindStrategyKind::Lbm)
+        ConfigureWindView(GetWindView(), WindSettings, WindEnabled);
+}
+
 void World::ConfigureWindDomain(const WindStrategySettings &settings, bool enabled) {
     auto view = ReadState();
     if (!enabled)
@@ -139,7 +148,7 @@ void World::ConfigureWindDomain(const WindStrategySettings &settings, bool enabl
 
 void World::ConfigureWindView(WorldMapView view, const WindStrategySettings &settings, bool enabled) {
     const double time = std::as_const(Environment).GetWindSimulation().GetSimulationTime();
-    Environment.GetWindSimulation().Configure(view, view.Height, settings);
+    Environment.GetWindSimulation().Configure(view, view.Height, settings, WindCompute.get());
     Environment.GetWindSimulation().SetSimulationTime(time);
     WindSettings = settings;
     WindEnabled = enabled;

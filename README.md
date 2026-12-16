@@ -258,7 +258,7 @@ cmake -S . -B build -DPIXEL_RENDER_PIXELS_PER_LOGICAL_PIXEL=20
 
 普通视图已接入四层山林背景，使用 `Pixel/Content/ArtAssets.json` 配置内容目录内的相对PNG路径、镜像重复周期和显示高度。原件留在 `ArtRaw/`；运行时只读取 `Pixel/Content/Art/NaturalParallax/` 的复制件。清单和解码图片在应用生命周期内缓存，背景GPU纹理只在策略初始化后首次绘制上传一次，切换frame slot或调整窗口不重复读取/上传。F1诊断视图关闭背景；背景不参与材料、碰撞或存档。接口、内存成本及替换方法见 [美术资源接入](Docs/ArtAssetIntegration.md)。
 
-Environment可在Empty、Coarse NS、Pixel reference、Procedural、Hybrid、Adaptive NS、LBM D2Q9七策略间切换，默认Empty。Reference、Adaptive和LBM计算成本较高，可用全局暂停和单步进行诊断；切换风后端不再自动改变暂停状态。切换重建当前风后端，保留地图、基础力及物理时钟；不保存每策略的独立运行历史。
+Environment可在Empty、Coarse NS、Pixel reference、Procedural、Hybrid、Adaptive NS、LBM D2Q9七策略间切换，默认Empty。在 F2 的 Environment → Wind strategy 选择 LBM D2Q9 后，面板显示实际运行的 GPU FP32 或 CPU 后端。GPU 路径需要支持计算的录制队列和足够的缓冲与工作组上限。CPU 测试和不满足条件的设备使用 CPU LBM。可用全局暂停和单步进行诊断。切换重建当前风后端，保留地图、基础力及物理时钟；不保存每策略的独立运行历史。
 
 风域覆盖玩家附近的整个模拟窗口（默认1024×1024格），不再按世界Y坐标裁剪；自然地形和超平坦使用同一规则。F2显示覆盖尺寸，已移除高度设置；旧档的高度字段仅兼容读取，不恢复限制。风域随玩家移动，迁移重叠速度/分布，新进入区域由背景风初始化；离开窗口的动态扰动丢弃。正常游戏使用流入/流出开放边界，周期模式仅在显式数值测试中开启。
 
@@ -272,13 +272,13 @@ auto air = world.SampleWind(pixel::CellCoord{-1, 200}); // 远坐标精确格中
 world.AddWindImpulse(100, 200, 64, {0, -120});
 ```
 
-粗NS是MAC平流/扩散/投影与有限泥土阻力；reference为逐像素MAC/PCG；程序风与Hybrid使用局部障碍模型；Adaptive是有限体积CPU原型；LBM为弱可压缩BGK并有稳定化计数。数值误差、迁移方法及适用边界见世界约定。复杂自适应、1:1和CPU LBM不承诺实时，也不实现完整移动壁面动量守恒。
+粗NS是MAC平流/扩散/投影与有限泥土阻力；reference为逐像素MAC/PCG；程序风与Hybrid使用局部障碍模型；Adaptive是有限体积CPU原型；LBM 为弱可压缩 BGK。CPU 报告密度和稳定化次数，GPU 报告子步数与格点更新数。常驻显存的分布、环形寻址和速度读回见[移动风域](Docs/WorldRepresentation.md#移动风域)。复杂自适应、1:1和CPU LBM不承诺实时，也不实现完整移动壁面动量守恒。
 
 F1在格中心把合成速度单位方向映射为 `RGB=(.5+.5*dx, .5+.5*dy, .5)`；零向量灰色，颜色不表示强度，跳过人物、构式球与风效。普通视图顺序为世界 → 风效 → 设备 → 构式球 → 人物 → 后处理 → UI。Wind appearance可选Off、Short trails、Air refraction，调可见度/折光/视觉流速不改变物理。
 
-世界材料、基础力、风后端和场源由 `WorldBuffers` 统一双缓冲。模拟独占可写槽，呈现和观测共享完整提交的只读版本；读者持有期间不覆盖旧槽。材料载荷在写入时分离并复用旧槽的脏区域，观测只在查询时采样。生命周期、预算及GPU接入边界见[固定步与提交](Docs/Architecture/SimulationCommits.md)。
+世界材料、基础力、风速快照和场源由 `WorldBuffers` 统一双缓冲。GPU LBM 的两组分布缓冲独立于世界快照，在每个格子时间步交换读写角色。模拟独占可写槽，呈现和观测共享完整提交的只读版本；读者持有期间不覆盖旧槽。材料载荷在写入时分离并复用旧槽的脏区域，观测只在查询时采样。生命周期、预算及GPU接入边界见[固定步与提交](Docs/Architecture/SimulationCommits.md)。
 
-渲染打包只复制可见64格区域的变化版本，额外覆盖32格风回溯边界；每个frame slot独占动态尺寸纹理与版本。稳定材料区域不重复映射或上传；F1/外观切换、进入新区、加载/卸载及GPU重建分别失效。风纹理每分量signed16、单位1/32格/秒，固体特殊标记；shader和缓存均属于Pixel。本地引擎只增加通用纹理区域上传接口，保留整图入口。
+渲染打包只复制可见64格区域的变化版本，额外覆盖32格风回溯边界；每个frame slot独占动态尺寸纹理与版本。稳定材料区域不重复映射或上传；F1/外观切换、进入新区、加载/卸载及GPU重建分别失效。风纹理每分量signed16、单位1/32格/秒，固体特殊标记；shader和缓存均属于Pixel。本地 Axiom 提供纹理区域上传、独立计算提交、设备存储缓冲及同步读回。
 
 ## 验证和性能
 
@@ -315,6 +315,8 @@ ctest --test-dir build -R '^Axiom\.UnitTest\.ApplicationClose$' --output-on-fail
 (cd Pixel && PIXEL_ELEMENT_CAPTURE_DIR=/private/tmp/pixel-elements ../build/tests/PixelRuntimeSmoke --elements-only)
 # 统一存储、风可视化与F1力场连续行打包专项
 (cd Pixel && ../build/tests/PixelRuntimeSmoke --fields-only)
+# GPU LBM 与 CPU 逐格对照、环形迁移、材料反馈、固定步读回和游戏策略切换
+(cd Pixel && ../build/tests/PixelRuntimeSmoke --wind-compute-only)
 # 持续场安装/清理的F1实际GPU读回，可导出对比截图
 (cd Pixel && PIXEL_FIELD_CAPTURE_DIR=/private/tmp/pixel-fields ../build/tests/PixelRuntimeSmoke --formula-only)
 # 只验证本轮背景PNG、sRGB/alpha、视差与F1（可选输出PPM截图）

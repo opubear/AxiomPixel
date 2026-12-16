@@ -1,4 +1,4 @@
-# Pure CPU world. The environment is part of World, with no runtime/RHI/UI dependency.
+# Simulation owns the solver contract. The environment is part of World, with no runtime/RHI/UI dependency.
 set(PIXEL_CHUNK_EDGE "1024" CACHE STRING "World physical chunk edge (power of two, at least 64)")
 if(NOT PIXEL_CHUNK_EDGE MATCHES "^[0-9]+$")
     message(FATAL_ERROR "PIXEL_CHUNK_EDGE must be an integer")
@@ -14,6 +14,7 @@ add_library(PixelWorld STATIC
     Environment/Wind/ProceduralWindField.cpp
     Environment/Wind/AdaptiveWindField.cpp
     Environment/Wind/LbmWindField.cpp
+    Environment/Wind/GpuLbmWindField.cpp
     Environment/Wind/WindField.cpp)
 target_link_libraries(PixelWorld PUBLIC PixelPerformance PixelIO PixelMemory Axiom::Core)
 target_compile_definitions(PixelWorld PUBLIC PIXEL_CHUNK_EDGE=${PIXEL_CHUNK_EDGE})

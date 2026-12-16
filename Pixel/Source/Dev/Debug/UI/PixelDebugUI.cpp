@@ -286,7 +286,7 @@ void DrawEnvironment(GameSession &session, GamePresentation &presentation) {
         const auto bounds = World.GetWindBounds();
         ImGui::Text("Wind coverage: %u x %u cells", bounds.Width, bounds.Height);
         int selected = int(session.GetSelectedWindStrategy());
-        if (ImGui::Combo("Wind strategy", &selected, "Coarse NS\0Pixel reference (1:1)\0Procedural + obstacles\0Coarse NS + local model\0Adaptive NS (CPU prototype)\0LBM D2Q9 (CPU prototype)\0Empty (no wind)\0")) {
+        if (ImGui::Combo("Wind strategy", &selected, "Coarse NS\0Pixel reference (1:1)\0Procedural + obstacles\0Coarse NS + local model\0Adaptive NS (CPU prototype)\0LBM D2Q9\0Empty (no wind)\0")) {
             session.Execute(NativeCaller::Debug, api::SelectWindStrategy{api::WindKind(selected)});
         }
         ImGui::EndDisabled();
@@ -314,7 +314,12 @@ void DrawEnvironment(GameSession &session, GamePresentation &presentation) {
             const auto &report = adaptive->GetReport();
             ImGui::Text("Leaves: %zu; face divergence RMS: %.3g (%s)", adaptive->GetLeafCount(), report.RmsDivergence, report.Converged ? "converged" : "NOT converged");
         }
+        if (const auto *gpu = World.WindDiagnostics().GetGpuLbm()) {
+            ImGui::Text("LBM GPU FP32 | %u substeps | %u cell updates", gpu->Substeps, gpu->UpdatedCells);
+            ImGui::Text("Effective viscosity: %.3g", gpu->EffectiveViscosity);
+        }
         if (const auto *lbm = World.WindDiagnostics().GetLbm()) {
+            ImGui::TextUnformatted("LBM CPU");
             const auto &report = lbm->GetReport();
             ImGui::Text("Density: %.3g..%.3g; stabilizations: %llu", report.MinDensity, report.MaxDensity, static_cast<unsigned long long>(report.Stabilizations));
             ImGui::Text("Effective viscosity: %.3g", report.EffectiveViscosity);

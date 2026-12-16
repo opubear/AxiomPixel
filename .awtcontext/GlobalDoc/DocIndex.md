@@ -8,7 +8,7 @@
 | 总览｜Pixel 游戏设计总纲 | `workspace:Docs/GameDesign/GameDesignVision.md` | 设计方向：核心愿景、流程、构式调用逻辑、统一函数组合与世界绑定、家园及世界意志的设计取舍 | |
 | 总览｜文档分类与维护规则 | `context:GlobalDoc/DocumentationGovernance.md` | 现行：文档分层、状态词、功能变更同步、历史清理和本轮整理记录 | |
 | 总览｜产品现状与待办 | `context:GlobalDoc/ProductStatus.md` | 现行：普通玩家育圃试玩、开采掉落和拾取、成长与长期进度候选 | |
-| 系统·世界｜世界、环境与地区生态 | `context:GlobalDoc/SystemsWorld.md` | 现行：Natural v3环境流体与岩浆、完整窗口风场、地区生态、昼夜四季与转换消息 | |
+| 系统·世界｜世界、环境与地区生态 | `context:GlobalDoc/SystemsWorld.md` | 现行：Natural v3环境流体与岩浆、完整窗口GPU风场、地区生态、昼夜四季与转换消息 | |
 | 系统·世界｜世界生成与自然材质实现 | `context:GlobalDoc/WorldGenerationImplementation.md` | 兼容：Natural v1与旧生成实现；当前默认v3见BiomeWorldGeneration | |
 | 系统·世界｜有归属的持续FieldSource | `context:GlobalDoc/FieldSources.md` | 现行：持续来源、严格加速度上限、宿主转换、区域冻结与归属持久化 | |
 | 系统·世界｜水岩浆蒸汽火元胞运动模拟 | `context:GlobalDoc/CellularMaterials.md` | 现行：水流、岩浆慢流与遇水凝固、瞬态元素、休眠、保存及验证入口 | |
@@ -46,9 +46,9 @@
 | 系统·世界意志｜BehaviorDSL必要性与有限决策图实验 | `workspace:Docs/Architecture/BehaviorDecisionExperiment.md` | 现行：M6.1同场景表达、诊断和成本对照；暂缓持久DSL的依据与重启门槛 | |
 | 系统·呈现｜画面、交互与内容资产 | `context:GlobalDoc/SystemsPresentation.md` | 现行：场景合成、原生构式和背包、双语字体、键鼠捕获及F2/F4工具 | |
 | 系统·呈现｜游戏美术清单与资源缓存 | `workspace:Docs/ArtAssetIntegration.md` | 现行：人物朝向与锚点镜像、Content 清单、共享缓存与 GPU 上传、运行时资源恢复 | |
-| 工程｜分块、四叉树与流式世界 | `workspace:Docs/WorldRepresentation.md` | 现行：分块与流式预算、七种风场与只读诊断、呈现帧预约结算及释放 | |
+| 工程｜分块、四叉树与流式世界 | `workspace:Docs/WorldRepresentation.md` | 现行：分块与流式预算、七种风策略、GPU LBM环形寻址和固定步读回、呈现帧预约 | |
 | 工程｜统一游戏动作与会话控制入口 | `workspace:Docs/Architecture/GameActions.md` | 现行：开采掉落回执、手持使用、F2地形工具、动作队列与权限和保存 | |
-| 工程｜固定步协调与完整提交 | `workspace:Docs/Architecture/SimulationCommits.md` | 现行：固定步与预算重试、WorldBuffers只读双缓冲、观测按需导出及GPU交接边界 | |
+| 工程｜固定步协调与完整提交 | `workspace:Docs/Architecture/SimulationCommits.md` | 现行：固定步与预算重试、WorldBuffers只读双缓冲、GPU风速快照与观测按需导出 | |
 | 工程｜正常关闭请求与最终释放 | `workspace:Docs/Architecture/CloseRequests.md` | 现行：双语菜单、UI 倍率与命中、关闭保存失败的可恢复反馈 | |
 | 工程｜Core Allocator与容器后端的Pixel接入 | `context:GlobalDoc/CoreAllocatorAndContainers.md` | 现行：模板后端与实例资源选择、区块和scratch寿命、当前专项验证及限制 | |
 | 工程｜工程入口与Runtime/Dev模块边界 | `workspace:README.md` | 现行：PixelMain 同步、Runtime/Dev 边界、构建运行、验证及 Content 资源排障 | |
@@ -56,7 +56,7 @@
 | 工程｜Axiom通用CPU诊断 | `workspace:Axiom/Source/Core/Diagnostics/README.md` | 现行：PerfTest门控、RAII纳秒事件trace、聚合采样和静态动态链接合同 | |
 | 工程｜Axiom统一日志 | `workspace:Axiom/Source/Log/README.md` | 现行：默认毫秒时间戳、日志级别和格式化接口、共享实例及静态动态链接验证 | |
 | 工程｜Axiom跨平台系统信息查询 | `workspace:Axiom/Source/HAL/Platform/README.md` | 现行：CPU拓扑缓存指令集、GPU与内存、OS版本架构、未知语义及三平台构建验证入口 | |
-| 工程｜世界空间场统一分块存储 | `workspace:Docs/SpatialFieldStorage.md` | 现行：页与元素对齐、tile和四叉树、多分辨率、GPU交换及已迁移字段清单 | |
+| 工程｜世界空间场统一分块存储 | `workspace:Docs/SpatialFieldStorage.md` | 现行：页与元素对齐、tile和四叉树、多分辨率、常驻GPU风场与字段清单 | |
 | 工程｜游戏与渲染隔帧并行 | `workspace:Docs/Architecture/ParallelFrames.md` | 现行：引擎常驻游戏worker、上一帧呈现所有权、双线程诊断与CPU及GPU验证 | |
 | 工程｜独立模拟线程与世界帧提交 | `workspace:Docs/Architecture/SimulationThread.md` | 现行：模拟线程完整提交；附三场景 Release 帧末等待、跨线程派发及反向对照 | |
 | 工程｜游戏float厘米制与网格单位边界 | `workspace:Docs/WorldUnits.md` | 现行：1格50厘米、float连续位置与人物运动、投影及旧构式/存档的显式换算 | |

@@ -58,6 +58,7 @@ class World {
     }
 
     // Explicit bounded fixtures for finite-world numerical tests only.
+    void InstallLbmCompute(std::unique_ptr<LbmCompute> compute);
     void ConfigureWind(uint32_t endRow, const WindSettings &settings = {});
     void ConfigurePixelWind(uint32_t endRow, const PixelWindSettings &settings = {});
     void ConfigureWindStrategy(uint32_t endRow, const WindStrategySettings &settings);
@@ -138,6 +139,7 @@ class World {
     friend class Environment;
     friend struct testing::WorldAccess;
     WorldMap &GetMutableMap() { return Buffers.Write().Map; }
+    std::unique_ptr<LbmCompute> WindCompute;
     WorldBuffers Buffers;
     pixel::Environment Environment;
     std::unique_ptr<WorldStreamer> Streamer;

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "AdaptiveWindField.h"
-#include "LbmWindField.h"
+#include "LbmCompute.h"
 #include "PixelWindField.h"
 #include "WindField.h"
 #include <memory>
@@ -29,8 +29,8 @@ struct WindStrategySettings {
 };
 
 // Air simulation only. No force storage, unit conversion or material movement.
-// A strategy owns its geometry snapshot and all numerical state; world views are
-// borrowed only during calls. Material response is separate from pure air sampling.
+// Each committed version owns its samples. Only the current writer can advance
+// the device lattice. Map views are borrowed for the duration of one call.
 class WindStrategy {
   public:
     virtual ~WindStrategy() = default;
@@ -51,8 +51,9 @@ class WindStrategy {
     virtual WindVelocity SampleForMaterial(uint32_t x, uint32_t y) const = 0;
     virtual const WindField *CoarseDiagnostics() const { return nullptr; }
     virtual const AdaptiveWindField *AdaptiveDiagnostics() const { return nullptr; }
+    virtual const GpuLbmReport *GpuLbmDiagnostics() const { return nullptr; }
     virtual const LbmWindField *LbmDiagnostics() const { return nullptr; }
     virtual const PixelWindField *ReferenceDiagnostics() const { return nullptr; }
 };
-std::unique_ptr<WindStrategy> MakeWindStrategy(WorldMapView world, uint32_t endRow, const WindStrategySettings &settings);
+std::unique_ptr<WindStrategy> MakeWindStrategy(WorldMapView world, uint32_t endRow, const WindStrategySettings &settings, LbmCompute *compute = nullptr);
 } // namespace pixel

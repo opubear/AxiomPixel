@@ -18,9 +18,9 @@ constexpr std::array<int, 9> Cy{0, 0, 1, 0, -1, 1, 1, -1, -1};
 constexpr std::array<int, 9> Opposite{0, 3, 4, 1, 2, 7, 8, 5, 6};
 constexpr std::array<double, 9> Weight{4. / 9, 1. / 9, 1. / 9, 1. / 9, 1. / 9, 1. / 36, 1. / 36, 1. / 36, 1. / 36};
 } // namespace
-LbmWindField::LbmWindField(WorldMapView world, uint32_t height, const LbmWindSettings &settings)
-    : Width(world.Width), Height(height), Settings(settings) {
-    if (!IsValidWindBoundary(settings.Boundary) || !world.IsValid() || !Width || !Height || Width > 2048 || Height > 2048 || world.Height < Height || world.CellCount() != size_t(Width) * world.Height
+double LbmRelaxationTime(WorldMapView world, uint32_t height, const LbmWindSettings &settings) {
+    const auto width = world.Width;
+    if (!IsValidWindBoundary(settings.Boundary) || !world.IsValid() || !width || !height || width > 2048 || height > 2048 || world.Height < height || world.CellCount() != size_t(width) * world.Height
         || !std::isfinite(settings.LatticeSeconds) || settings.LatticeSeconds < 1.0 / 4000 || settings.LatticeSeconds > 1.0 / 60
         || !std::isfinite(settings.Ambient.X) || !std::isfinite(settings.Ambient.Y)
         || !std::isfinite(settings.GustSpeed) || settings.GustSpeed < 0
@@ -30,14 +30,41 @@ LbmWindField::LbmWindField(WorldMapView world, uint32_t height, const LbmWindSet
         throw std::invalid_argument("invalid LBM settings or initial lattice speed > 0.2");
     // Open velocity/pressure boundaries amplify BGK's near-half relaxation
     // instability. Keep a dissipative floor and report its effective viscosity.
-    Tau = std::max(settings.Boundary == WindBoundaryMode::Open ? .6 : .51, .5 + 3 * settings.Viscosity * settings.LatticeSeconds);
+    return std::max(settings.Boundary == WindBoundaryMode::Open ? .6 : .51, .5 + 3 * settings.Viscosity * settings.LatticeSeconds);
+}
+
+double LbmGustPhase(uint32_t seed) {
+    std::mt19937 random(seed);
+    return double(random()) / std::mt19937::max() * 2 * std::numbers::pi;
+}
+
+void ValidateLbmImpulse(uint32_t width, uint32_t height, float x, float y, float radius, WindVelocity delta) {
+    if (!std::isfinite(x) || !std::isfinite(y) || x < 0 || y < 0 || x >= width || y >= height || !std::isfinite(radius) || radius <= 0
+        || !std::isfinite(delta.X) || !std::isfinite(delta.Y) || std::abs(delta.X) > 1000 || std::abs(delta.Y) > 1000)
+        throw std::invalid_argument("invalid LBM wind impulse");
+}
+
+uint32_t LbmSubsteps(double &remainder, double latticeSeconds, float seconds) {
+    if (!std::isfinite(seconds) || seconds <= 0)
+        return 0;
+    remainder += std::min(double(seconds), .25);
+    uint32_t steps = 0;
+    while (remainder + 1e-12 >= latticeSeconds) {
+        remainder -= latticeSeconds;
+        ++steps;
+    }
+    return steps;
+}
+
+LbmWindField::LbmWindField(WorldMapView world, uint32_t height, const LbmWindSettings &settings)
+    : Width(world.Width), Height(height), Settings(settings) {
+    Tau = LbmRelaxationTime(world, height, settings);
     Report.EffectiveViscosity = (Tau - .5) / (3 * settings.LatticeSeconds);
     F.Reset(Width, Height);
     Next.Reset(Width, Height);
     Solid.Reset(Width, Height);
     Velocity.Reset(Width, Height);
-    std::mt19937 random(settings.Seed);
-    const double phase = double(random()) / std::mt19937::max() * 2 * std::numbers::pi;
+    const double phase = LbmGustPhase(settings.Seed);
     for (uint32_t y = 0; y < Height; ++y)
         for (uint32_t x = 0; x < Width; ++x) {
             const auto i = size_t(y) * Width + x;
@@ -238,15 +265,9 @@ void LbmWindField::CollideAndStream() {
     Measure();
 }
 void LbmWindField::Step(float seconds) {
-    if (!std::isfinite(seconds) || seconds <= 0)
-        return;
-    Remainder += std::min(double(seconds), .25);
-    Report.Substeps = 0;
-    while (Remainder + 1e-12 >= Settings.LatticeSeconds) {
+    Report.Substeps = LbmSubsteps(Remainder, Settings.LatticeSeconds, seconds);
+    for (uint32_t i = 0; i < Report.Substeps; ++i)
         CollideAndStream();
-        Remainder -= Settings.LatticeSeconds;
-        ++Report.Substeps;
-    }
 }
 bool LbmWindField::IsSolid(uint32_t x, uint32_t y) const { return x < Width && y < Height && Solid[size_t(y) * Width + x]; }
 WindVelocity LbmWindField::Sample(float x, float y) const {
@@ -255,9 +276,7 @@ WindVelocity LbmWindField::Sample(float x, float y) const {
     return Velocity[size_t(y) * Width + uint32_t(x)];
 }
 void LbmWindField::AddImpulse(float x, float y, float radius, WindVelocity delta) {
-    if (!std::isfinite(x) || !std::isfinite(y) || x < 0 || y < 0 || x >= Width || y >= Height || !std::isfinite(radius) || radius <= 0
-        || !std::isfinite(delta.X) || !std::isfinite(delta.Y) || std::abs(delta.X) > 1000 || std::abs(delta.Y) > 1000)
-        throw std::invalid_argument("invalid LBM wind impulse");
+    ValidateLbmImpulse(Width, Height, x, y, radius, delta);
     for (uint32_t py = 0; py < Height; ++py)
         for (uint32_t px = 0; px < Width; ++px) {
             const auto i = size_t(py) * Width + px;

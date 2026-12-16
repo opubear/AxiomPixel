@@ -2,6 +2,7 @@
 
 #include "WorldStorageConfig.h"
 #include "WorldUnits.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -47,6 +48,13 @@ struct WorldRect {
     }
     bool operator==(const WorldRect &) const = default;
 };
+
+inline WorldRect Intersection(WorldRect a, WorldRect b) {
+    const auto x = std::max(a.X, b.X), y = std::max(a.Y, b.Y);
+    const auto endX = std::min(a.X + a.Width, b.X + b.Width);
+    const auto endY = std::min(a.Y + a.Height, b.Y + b.Height);
+    return {x, y, uint32_t(std::max<int64_t>(0, endX - x)), uint32_t(std::max<int64_t>(0, endY - y))};
+}
 
 // Integer chunk addresses plus float centimetres within the chunk. Never merge a
 // distant chunk address into a float before subtracting the local reference.

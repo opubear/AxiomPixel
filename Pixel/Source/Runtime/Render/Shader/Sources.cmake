@@ -1,5 +1,9 @@
 # Register game-owned shaders before configuring the engine shader compiler.
 set(AXIOM_APPLICATION_SHADER_SOURCES
+    "${CMAKE_CURRENT_LIST_DIR}/LbmEdit.Comp.slang"
+    "${CMAKE_CURRENT_LIST_DIR}/LbmStep.Comp.slang"
+    "${CMAKE_CURRENT_LIST_DIR}/LbmBoundary.Comp.slang"
+    "${CMAKE_CURRENT_LIST_DIR}/LbmVelocity.Comp.slang"
     "${CMAKE_CURRENT_LIST_DIR}/Pixel2DFullscreen.Vert.slang"
     "${CMAKE_CURRENT_LIST_DIR}/Pixel2DWorldGrid.Frag.slang"
     "${CMAKE_CURRENT_LIST_DIR}/Pixel2DPostProcess.Frag.slang"

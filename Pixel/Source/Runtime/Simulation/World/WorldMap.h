@@ -123,6 +123,7 @@ class WorldMap {
     }
     void GenerateTerrain(int64_t surface);
     uint64_t RegionVersion(CellCoord cell) const;
+    uint64_t MaterialVersion(CellCoord cell) const;
     void ForEachRegion(WorldRect bounds, const std::function<void(WorldRect, uint64_t)> &visitor) const;
     axiom::Array<WorldRect> TakeActiveRegions(WorldRect bounds, WorldRect dynamicForces = {});
     memory::ChunkedGrid<CellTypeId>::ConstRow MaterialRow(CellCoord begin, uint32_t count) const;

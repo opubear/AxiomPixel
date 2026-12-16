@@ -1,5 +1,6 @@
 #include "PixelGame.h"
 #include "PixelRuntime.h"
+#include "Runtime/Render/Wind/LbmDevice.h"
 #include "Axiom.h"
 #include "Asset/Loaders/AssetLoader.h"
 #include "Core/Hash/HashName.h"
@@ -92,6 +93,7 @@ void PixelGame::ConfigureDiagnostics(axiom::diagnostics::CaptureSession &session
 }
 
 void PixelGame::Initialize() {
+    Session.InstallLbmCompute(pixel::render::CreateLbmDevice(*GAxiom->Engine->GetRHI()));
     Session.EnableSimulationThread();
     axiom::BindNameThread(axiom::NameDomain::Simulation, Session.SimulationThreadId());
     GAxiom->Engine->GetPlatform()->SetCursorInputMode(true);

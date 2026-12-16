@@ -1,5 +1,5 @@
 if(PIXEL_BUILD_SMOKE)
-    add_executable(PixelRuntimeSmoke Runtime/Pixel2DRuntimeSmoke.cpp Runtime/PixelDebugUISmoke.cpp)
+    add_executable(PixelRuntimeSmoke Runtime/Pixel2DRuntimeSmoke.cpp Runtime/PixelDebugUISmoke.cpp Runtime/PixelWindComputeSmoke.cpp)
     target_link_libraries(PixelRuntimeSmoke PRIVATE PixelGame ImGui PixelFakeModel)
     set_target_properties(PixelRuntimeSmoke PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     axiom_copy_runtime_dlls(PixelRuntimeSmoke)

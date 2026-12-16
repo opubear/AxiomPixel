@@ -29,12 +29,6 @@ size_t LocalRegion(CellCoord cell) {
     return (index / storage::ChunkEdge / storage::RegionEdge) * storage::RegionsPerAxis + (index % storage::ChunkEdge / storage::RegionEdge);
 }
 
-WorldRect Intersection(WorldRect a, WorldRect b) {
-    const auto x = std::max(a.X, b.X), y = std::max(a.Y, b.Y);
-    const auto endX = std::min(a.X + a.Width, b.X + b.Width);
-    const auto endY = std::min(a.Y + a.Height, b.Y + b.Height);
-    return {x, y, uint32_t(std::max<int64_t>(0, endX - x)), uint32_t(std::max<int64_t>(0, endY - y))};
-}
 } // namespace
 
 WorldChunk::WorldChunk(CellCoord coordinate) : Coordinate(coordinate) {
@@ -557,6 +551,11 @@ void WorldMap::GenerateTerrain(int64_t surface) {
 uint64_t WorldMap::RegionVersion(CellCoord cell) const {
     const auto *chunk = FindChunk(ChunkOf(cell));
     return chunk ? chunk->RegionVersions[RegionIndex(cell)] : 0;
+}
+
+uint64_t WorldMap::MaterialVersion(CellCoord cell) const {
+    const auto *chunk = FindChunk(ChunkOf(cell));
+    return chunk ? chunk->MaterialVersions[RegionIndex(cell)] : 0;
 }
 
 void WorldMap::ForEachRegion(WorldRect bounds, const std::function<void(WorldRect, uint64_t)> &visitor) const {

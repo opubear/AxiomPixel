@@ -26,6 +26,83 @@ WindStrategySettings Uniform(WindStrategyKind kind, WindVelocity ambient = {8, 0
     settings.Coarse.Rows = 8;
     return settings;
 }
+struct LatticeProbe final : LbmCompute {
+    uint32_t Configurations = 0, Submissions = 0, Releases = 0;
+    LbmRing Last{};
+    std::vector<uint32_t> Edits;
+    bool Supports(uint32_t width, uint32_t height) const override { return width >= 3 && height >= 3; }
+    void Configure(uint32_t, uint32_t, const LbmWindSettings &, double) override { ++Configurations; }
+    void Release() override { ++Releases; }
+    void Execute(const LbmBatch &batch) override {
+        ++Submissions;
+        Last = batch.Ring;
+        Edits.assign(batch.Edits.begin(), batch.Edits.end());
+        for (auto edit : Edits)
+            Check((edit >> 2) < Last.Width * Last.Height, "edit outside wind extent");
+        if (!batch.Velocity.empty())
+            Check(batch.Velocity.size() == Last.Width * Last.Height, "wrong velocity snapshot size");
+    }
+};
+
+void ResidentWindDomain() {
+    WorldMap map(512, 256);
+    LatticeProbe device;
+    WindSimulation wind;
+    auto view = map.View({64, 64, 128, 128});
+    auto settings = Uniform(WindStrategyKind::Lbm);
+    wind.Configure(view, view.Height, settings, &device);
+    Check(device.Configurations == 1 && device.Edits.size() == 128 * 128, "initial lattice coverage");
+    const auto old = device.Last.Address(80, 48);
+    map.SetForce({144, 112}, {1, 2});
+    wind.UpdateAfterMaterials(view, {}, 0);
+    Check(device.Submissions == 1, "force-only changes uploaded wind obstacles");
+
+    view.Origin.X += 64;
+    wind.MoveDomain(view, view.Height);
+    Check(device.Last.Address(16, 48) == old && device.Edits.size() == 64 * 128, "ring shift copied retained cells");
+    for (auto edit : device.Edits)
+        Check((edit >> 2) % 128 >= 64 && (edit & 3) == 2, "wrong entering strip");
+
+    map.SetMaterial({144, 112}, CellTypeId::Dirt);
+    wind.UpdateAfterMaterials(view, {}, 0);
+    Check(device.Edits == std::vector<uint32_t>{((48 * 128 + 16) << 2) | 1}, "single-cell obstacle edit");
+    map.SetMaterial({144, 112}, CellTypeId::Air);
+    wind.UpdateAfterMaterials(view, {}, 0);
+    Check(device.Edits == std::vector<uint32_t>{(48 * 128 + 16) << 2}, "removed obstacle must reset air to rest");
+    wind.UpdateAfterMaterials(view, {}, 0);
+    Check(device.Submissions == 4, "unchanged feedback submitted a batch");
+
+    view.Origin.X += 256;
+    wind.MoveDomain(view, view.Height);
+    Check(device.Edits.size() == 128 * 128 && device.Configurations == 1, "teleport reallocated or left stale slots");
+    view.Origin = {13, 31};
+    wind.MoveDomain(view, view.Height);
+    view.Origin = {12, 30};
+    wind.MoveDomain(view, view.Height);
+    Check(device.Edits.size() == 255 && device.Configurations == 1, "diagonal movement double-counted corners");
+    view.Width = 127;
+    wind.MoveDomain(view, view.Height);
+    Check(device.Configurations == 2 && device.Edits.size() == 127 * 128, "resize did not replace lattice");
+    view.Width = 2;
+    wind.MoveDomain(view, view.Height);
+    Check(wind.GetLbm() && !wind.GetGpuLbm() && device.Releases == 1, "unsupported extent did not fall back");
+    view.Width = 127;
+    wind.MoveDomain(view, view.Height);
+    Check(wind.GetGpuLbm() && device.Configurations == 3, "supported extent did not recover");
+    wind.Clear();
+    Check(device.Releases == 2, "cleared domain retained device storage");
+
+    WorldMap streaming;
+    const auto window = streaming.View({0, 0, 64, 64});
+    wind.Configure(window, window.Height, settings, &device);
+    streaming.Insert(std::make_unique<WorldChunk>(CellCoord{}));
+    wind.UpdateAfterMaterials(window, {}, 0);
+    Check(device.Edits.size() == 64 * 64, "loading did not replace the missing obstacle region");
+    for (auto edit : device.Edits)
+        Check((edit & 3u) == 2u, "late-loaded air should start in background flow");
+    wind.Clear();
+}
+
 void UniformOpenDomains() {
     WorldMap map(128, 96);
     constexpr std::array kinds{WindStrategyKind::Coarse, WindStrategyKind::Reference, WindStrategyKind::Procedural,
@@ -240,6 +317,7 @@ void ReferenceProjectionWithObstacles() {
 } // namespace
 int main() {
     try {
+        ResidentWindDomain();
         UniformOpenDomains();
         InactiveDomainRecovery();
         ProceduralPhaseAndClippedImpulses();

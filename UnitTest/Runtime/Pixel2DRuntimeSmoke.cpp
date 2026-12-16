@@ -166,6 +166,15 @@ void VerifyColor(WorldGridFrameView frame, const RHITexture &texture, const Grid
                 }
             }
             if (frame.DisplayMode == GridDisplayMode::Materials) {
+                // Mining creates pickups in the frozen scene before the actors are composited.
+                for (const auto &draw : frame.ItemDraws) {
+                    const auto &g = draw.CenterRadius;
+                    const auto edge = std::max(std::abs(float(x) + .5f - g[0]) / g[2], std::abs(float(y) + .5f - g[1]) / g[3]);
+                    if (edge > 1) continue;
+                    expected = draw.Color;
+                    if (draw.Block && edge > .74f)
+                        for (size_t c = 0; c < 3; ++c) expected[c] = expected[c] * .5f + .12f;
+                }
                 for (const auto &draw : frame.ActorDraws) {
                     const auto &g = draw.CenterRadius;
                     if (std::abs(x + .5 - g[0]) <= g[2] && std::abs(y + .5 - g[1]) <= g[3]) expected = draw.Color;
@@ -2898,6 +2907,7 @@ void ArtBackgroundGpu(bool exactMirrorEdge = false, std::array<float, 3> biomeWe
 }
 } // namespace
 void RunPixelDebugUISmoke();
+void RunPixelWindComputeSmoke();
 void RunPixelGamePauseUISmoke();
 void RunPixelCalendarUISmoke();
 void RunPixelFormulaUISmoke();
@@ -2906,6 +2916,10 @@ void RunPixelGardenUISmoke();
 void RunPixelGardenAidUISmoke();
 int main(int argc, char **argv) {
     try {
+        if (argc == 2 && std::string_view(argv[1]) == "--wind-compute-only") {
+            RunPixelWindComputeSmoke();
+            return 0;
+        }
         if (argc == 2 && std::string_view(argv[1]) == "--tonemapping-only") {
             TonemappingGpu();
             return 0;
@@ -3034,6 +3048,7 @@ int main(int argc, char **argv) {
         ArtBackgroundGpu();
         ArtBackgroundGpu(true);
         WindVisualizationGpu();
+        RunPixelWindComputeSmoke();
         TrainingDummyGpu();
         BasicWorldGameplay();
         ForceFieldDebugGameplay();

@@ -19,7 +19,7 @@ class WindSimulation {
     performance::MemoryUsage GetMemoryUsage() const;
     const void *StorageIdentity() const { return Backend.get(); }
 
-    void Configure(WorldMapView world, uint32_t endRow, const WindStrategySettings &settings);
+    void Configure(WorldMapView world, uint32_t endRow, const WindStrategySettings &settings, LbmCompute *compute = nullptr);
     void ConfigureCoarse(uint32_t width, uint32_t endRow, const WindSettings &settings);
     void ConfigureReference(WorldMapView world, uint32_t endRow, const PixelWindSettings &settings);
     void Clear();
@@ -46,6 +46,7 @@ class WindSimulation {
     // Inactive diagnostics are immutable empty objects. Do not retain references
     // across reconfiguration or domain movement.
     const AdaptiveWindField *GetAdaptive() const { return Backend ? Backend->AdaptiveDiagnostics() : nullptr; }
+    const GpuLbmReport *GetGpuLbm() const { return Backend ? Backend->GpuLbmDiagnostics() : nullptr; }
     const LbmWindField *GetLbm() const { return Backend ? Backend->LbmDiagnostics() : nullptr; }
     const WindField &GetCoarse() const;
     const PixelWindField &GetReference() const;
@@ -54,8 +55,10 @@ class WindSimulation {
     friend class WorldBuffer;
     friend class World;
     void ShareFrom(const WindSimulation &source);
+    LbmCompute *Compute = nullptr; // Borrowed by the single writer, owned by World.
     std::shared_ptr<WindStrategy> Backend;
     void PrepareWrite();
+    void ReplaceBackend(std::unique_ptr<WindStrategy> next, LbmCompute *compute);
     WindStrategySettings Settings;
     WindDomain Domain;
     uint32_t ConfiguredEndRow = 0;

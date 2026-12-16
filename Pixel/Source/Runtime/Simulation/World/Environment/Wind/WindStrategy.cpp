@@ -1,4 +1,5 @@
 #include "WindStrategy.h"
+#include "GpuLbmWindField.h"
 #include "LocalWindGeometry.h"
 #include "ProceduralWindField.h"
 #include <array>
@@ -116,8 +117,7 @@ class ReferenceWindStrategy final : public WindStrategy {
   private:
     PixelWindField Wind;
 };
-// Both numerical prototypes use frozen impermeable geometry and exposed-air
-// material sampling. This adapter shares that lifecycle, not their algorithms.
+// Solid boundaries share the same frozen geometry and exposed-air sampling contract.
 template <class Solver, WindStrategyKind kind>
 class SolidWindStrategy final : public WindStrategy {
   public:
@@ -129,14 +129,19 @@ class SolidWindStrategy final : public WindStrategy {
         return usage;
     }
 
-    template <class Settings>
-    SolidWindStrategy(WorldMapView world, uint32_t height, const Settings &settings) : Wind(world, height, settings), Boundary(SettingsBoundary(settings)) {}
+    template <class Settings, class... Args>
+    SolidWindStrategy(WorldMapView world, uint32_t height, const Settings &settings, Args &...args)
+        : Wind(world, height, settings, args...), Boundary(SettingsBoundary(settings)) {}
     WindStrategyKind Kind() const override { return kind; }
     uint32_t GetEndRow() const override { return Wind.GetEndRow(); }
     void MoveDomain(WorldMapView world, uint32_t height, int64_t dx, int64_t dy) override { Wind.MoveDomain(world, height, dx, dy); }
     void AdvanceBeforeMaterials(WorldMapView world, float seconds) override {
-        Wind.SetObstacles(world);
-        Wind.Step(seconds);
+        if constexpr (std::is_same_v<Solver, GpuLbmWindField>) {
+            Wind.Advance(world, seconds);
+        } else {
+            Wind.SetObstacles(world);
+            Wind.Step(seconds);
+        }
     }
     void UpdateAfterMaterials(WorldMapView world, std::span<const DirtMotion>, float) override { Wind.SetObstacles(world); }
     void AddImpulse(float x, float y, float radius, WindVelocity delta) override { Wind.AddImpulse(x, y, radius, delta); }
@@ -149,6 +154,11 @@ class SolidWindStrategy final : public WindStrategy {
             return &Wind;
         else
             return nullptr;
+    }
+    const GpuLbmReport *GpuLbmDiagnostics() const override {
+        if constexpr (std::is_same_v<Solver, GpuLbmWindField>)
+            return &Wind.GetReport();
+        return nullptr;
     }
     const LbmWindField *LbmDiagnostics() const override {
         if constexpr (std::is_same_v<Solver, LbmWindField>)
@@ -252,7 +262,7 @@ class HybridWindStrategy final : public LocalWindStrategy {
     WindField Wind;
 };
 } // namespace
-std::unique_ptr<WindStrategy> MakeWindStrategy(WorldMapView world, uint32_t endRow, const WindStrategySettings &settings) {
+std::unique_ptr<WindStrategy> MakeWindStrategy(WorldMapView world, uint32_t endRow, const WindStrategySettings &settings, LbmCompute *compute) {
     if (!world.Width || !endRow || endRow > world.Height)
         throw std::out_of_range("wind boundary is outside the world");
     switch (settings.Kind) {
@@ -267,6 +277,8 @@ std::unique_ptr<WindStrategy> MakeWindStrategy(WorldMapView world, uint32_t endR
     case WindStrategyKind::Adaptive:
         return std::make_unique<SolidWindStrategy<AdaptiveWindField, WindStrategyKind::Adaptive>>(world, endRow, settings.Adaptive);
     case WindStrategyKind::Lbm:
+        if (compute && compute->Supports(world.Width, endRow))
+            return std::make_unique<SolidWindStrategy<GpuLbmWindField, WindStrategyKind::Lbm>>(world, endRow, settings.Lbm, *compute);
         return std::make_unique<SolidWindStrategy<LbmWindField, WindStrategyKind::Lbm>>(world, endRow, settings.Lbm);
     case WindStrategyKind::Hybrid:
         return std::make_unique<HybridWindStrategy>(world, endRow, settings);

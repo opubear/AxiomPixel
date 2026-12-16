@@ -17,15 +17,21 @@ struct LbmWindSettings {
     uint32_t Seed = 20261004;
     double LatticeSeconds = 1.0 / 600;
 };
+// Shared numerical contract for the CPU and compute implementations.
+double LbmRelaxationTime(WorldMapView world, uint32_t height, const LbmWindSettings &settings);
+double LbmGustPhase(uint32_t seed);
+void ValidateLbmImpulse(uint32_t width, uint32_t height, float x, float y, float radius, WindVelocity delta);
+uint32_t LbmSubsteps(double &remainder, double latticeSeconds, float seconds);
+
 struct LbmWindReport {
     double MinDensity = 1, MaxDensity = 1, Mass = 0;
     uint32_t Substeps = 0;
     uint64_t Stabilizations = 0; // Cumulative velocity limits/positivity recoveries.
     double EffectiveViscosity = 0;
 };
-// CPU D2Q9 BGK prototype, open/periodic streaming and halfway solid bounce-back.
+// CPU D2Q9 BGK reference, open/periodic streaming and halfway solid bounce-back.
 // Fixed lattice time, low-Mach velocity cap, reported positivity recovery. This
-// is weakly compressible and is not an incompressible reference or GPU backend.
+// is a weakly compressible model.
 class LbmWindField {
   public:
     performance::MemoryUsage GetMemoryUsage() const;

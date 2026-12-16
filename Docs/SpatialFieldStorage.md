@@ -54,7 +54,8 @@ const auto value = force.AtWorld(originX + 7, originY + 9); // 样本 (1,2)
 | 独立 ForceField、WorldSnapshot 区域 | ChunkedGrid |
 | 粗风的速度、压力、散度、阻力和覆盖计数 | ChunkedGrid，附原有采样间距 |
 | 逐像素参考风的速度、压力、PCG 工作场与障碍掩码 | ChunkedGrid |
-| LBM 分布、下一步分布、速度、障碍 | ChunkedGrid；CPU 保留 D2Q9 单格记录 |
+| CPU LBM 分布、下一步分布、速度、障碍 | ChunkedGrid，每格保存 D2Q9 分布记录 |
+| GPU LBM | 两组常驻的九平面分布及障碍使用环形地址。编辑按局部索引上传，速度按局部行序读回，详见[移动风域](WorldRepresentation.md#移动风域) |
 | 程序风脉冲、Hybrid 的局部几何、Adaptive 的像素归属/障碍 | ChunkedGrid；Empty 无空间载荷 |
 | 逐格材料争用 winner/epoch 临时表 | ChunkedGrid |
 | 渲染材料/风交换 plane、自适应速度迁移临时 plane | PageBuffer，显式行序交换 |
@@ -69,7 +70,7 @@ const auto value = force.AtWorld(originX + 7, originY + 9); // 样本 (1,2)
 2. `GridTransfer<T>`：拥有页对齐的行序 staging，行 pitch 可由调用方传入设备约束，默认 256 字节。不同 tile 布局可通过它交换；`CopyTo` 校验尺寸和世界域，避免把旧域结果写入移动后的风场。
 3. `PlanarGridTransfer<Scalar,N>`：把 `std::array<Scalar,N>` 记录导出为分量平面，支持独立行/平面对齐，适用于 D2Q9。相邻 GPU lane 处理相邻 X 样本时可连续访问同一分量；CPU 可以继续使用自己的格内记录布局。
 
-上传的 staging 或直接导出时的只读租约必须保留到 GPU fence 完成。修改后的数据通过显式读回写入拥有写权限的字段，并由 World 编辑/Invalidate 接口发布版本。容器不自行跨线程同步、不启动 GPU kernel，也不替代 GPU 内存分配器。当前 Render 的 row-major plane 已使用 PageBuffer；尚未接入 GPU 模拟后端。
+上传的 staging 或直接导出时的只读租约必须保留到 GPU fence 完成。修改后的数据通过显式读回写入拥有写权限的字段，并由 World 编辑/Invalidate 接口发布版本。容器不自行跨线程同步、不启动 GPU kernel，也不替代 GPU 内存分配器。当前 Render 的 row-major plane 已使用 PageBuffer。GPU LBM 直接在设备缓冲初始化和演化分布，避免每步重打包 CPU 分布。
 
 不能仅凭 C++ `alignas` 推断任意 shader ABI；后端应明确标量格式、结构 stride 和设备限制。参考 [Vulkan shader 内存布局](https://docs.vulkan.org/guide/latest/shader_memory_layout.html)、[Vulkan 设备地址对齐](https://docs.vulkan.org/guide/latest/buffer_device_address_alignment.html)及 [CUDA 合并访问建议](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html)。
 

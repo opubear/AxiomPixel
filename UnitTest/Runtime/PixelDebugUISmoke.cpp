@@ -407,7 +407,7 @@ void RunPixelDebugUISmoke() {
     // Exercise practical full-window backends here; all seven backends are
     // covered by the small-domain CPU migration tests.
     world.SetBaseForce(2, 2, {123, 456});
-    for (const int selected : {2, 3, 6, 0}) {
+    for (const int selected : {2, 3, int(pixel::WindStrategyKind::Lbm), 6, 0}) {
         SelectWindStrategy(app, selected);
         Require(int(world.GetWindStrategyKind()) == selected && world.GetWindBounds() == world.GetSimulationBounds(),
                 "production combo selected the wrong wind strategy");

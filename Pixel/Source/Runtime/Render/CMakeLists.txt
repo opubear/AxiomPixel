@@ -8,7 +8,7 @@ target_link_libraries(PixelPresentation PUBLIC PixelGameplay PixelCamera PixelAs
 
 # Runtime supplies the real RHI backend; CPU tests supply mocks and shader lookup.
 add_library(PixelRender STATIC
-    PixelRender.cpp Passes/RenderResources.cpp Passes/UploadPass.cpp
+    PixelRender.cpp Wind/LbmDevice.cpp Passes/RenderResources.cpp Passes/UploadPass.cpp
     Passes/WorldPass.cpp Passes/WindPass.cpp Passes/SceneObjectsPass.cpp
     Passes/CharacterPass.cpp Passes/PostProcessPass.cpp UI/CanvasOverlay.cpp)
 target_link_libraries(PixelRender PUBLIC PixelPresentation PixelUI)

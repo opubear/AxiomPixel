@@ -51,6 +51,7 @@ class GameSession : public api::WorldWillHost {
     ~GameSession();
     // Runtime enables the persistent simulation worker; deterministic domain
     // fixtures may continue to call Tick synchronously without a worker.
+    void InstallLbmCompute(std::unique_ptr<LbmCompute> compute);
     void EnableSimulationThread();
     std::thread::id SimulationThreadId() const { return Worker ? Worker->ThreadId() : std::thread::id{}; }
     void RunFrame(float duration, PlayerInput input, const std::function<void()> &game, bool profile = false);

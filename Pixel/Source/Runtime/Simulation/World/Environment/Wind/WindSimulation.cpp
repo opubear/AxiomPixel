@@ -6,6 +6,7 @@
 
 namespace pixel {
 void WindSimulation::ShareFrom(const WindSimulation &source) {
+    Compute = source.Compute;
     Backend = source.Backend;
     Settings = source.Settings;
     Domain = source.Domain;
@@ -27,25 +28,31 @@ performance::MemoryUsage WindSimulation::GetMemoryUsage() const {
         usage.AddOwned(Backend->GetMemoryUsage());
     return usage;
 }
-void WindSimulation::Configure(WorldMapView world, uint32_t endRow, const WindStrategySettings &settings) {
+void WindSimulation::ReplaceBackend(std::unique_ptr<WindStrategy> next, LbmCompute *compute) {
+    if (GetGpuLbm() && (Compute != compute || !next || !next->GpuLbmDiagnostics()))
+        Compute->Release();
+    Compute = compute;
+    Backend = std::move(next);
+}
+
+void WindSimulation::Configure(WorldMapView world, uint32_t endRow, const WindStrategySettings &settings, LbmCompute *compute) {
     if (endRow > world.Height)
         throw std::out_of_range("wind boundary is outside the supplied domain");
     if (settings.Kind < WindStrategyKind::Coarse || settings.Kind > WindStrategyKind::Empty)
         throw std::invalid_argument("unknown wind strategy");
-    auto next = endRow ? MakeWindStrategy(world, endRow, settings) : nullptr;
+    ReplaceBackend(endRow ? MakeWindStrategy(world, endRow, settings, compute) : nullptr, compute);
     Settings = settings;
     Configured = true;
     ConfiguredEndRow = endRow;
     FollowsView = endRow == world.Height || endRow == 0;
     Domain = {world.Origin, world.Width, endRow};
     SimulationTime = 0;
-    Backend = std::move(next);
     ++Revision;
 }
 void WindSimulation::Clear() {
     if (Configured || Backend)
         ++Revision;
-    Backend.reset();
+    ReplaceBackend({}, nullptr);
     Configured = false;
     Domain = {};
     SimulationTime = 0;
@@ -59,7 +66,7 @@ void WindSimulation::MoveDomain(WorldMapView world, uint32_t endRow) {
     if (nextDomain == Domain)
         return;
     if (!world.Width || !endRow) {
-        Backend.reset();
+        ReplaceBackend({}, Compute);
         Domain = nextDomain;
         ++Revision;
         return;
@@ -68,13 +75,17 @@ void WindSimulation::MoveDomain(WorldMapView world, uint32_t endRow) {
     const int64_t dy = WindCoordinateOffset(world.Origin.Y, Domain.Origin.Y);
     const bool overlaps = dx < int64_t(Domain.Width) && dy < int64_t(Domain.Height)
                        && dx > -int64_t(world.Width) && dy > -int64_t(endRow);
-    if (Backend && overlaps) {
+    const bool sameSize = Domain.Width == world.Width && Domain.Height == endRow;
+    // A teleport overwrites every ring slot. Only a resize can change device eligibility.
+    const bool deviceLbm = Compute && Settings.Kind == WindStrategyKind::Lbm;
+    const bool reuse = deviceLbm ? sameSize && (overlaps || GetGpuLbm()) : overlaps;
+    if (Backend && reuse) {
         PrepareWrite();
         Backend->MoveDomain(world, endRow, dx, dy);
     } else {
-        auto next = MakeWindStrategy(world, endRow, Settings);
+        auto next = MakeWindStrategy(world, endRow, Settings, Compute);
         next->SetSimulationTime(SimulationTime);
-        Backend = std::move(next);
+        ReplaceBackend(std::move(next), Compute);
     }
     Domain = nextDomain;
     ++Revision;

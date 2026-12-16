@@ -5,6 +5,7 @@
 RenderSetup CreatePixelRenderSetup(PixelGame &game) {
     RenderSetup setup;
     setup.Enable3DScene = false;
+    setup.DeviceRequirements.RecordingQueueCompute = RHIFeatureRequest::Optional;
     setup.CreatePolicy = [&game](DynamicRHI &rhi, IRenderSceneInterface *) {
         const auto character = game.GetArtAssets().LoadCharacter();
         const auto monsters = game.GetArtAssets().LoadMonsters();
