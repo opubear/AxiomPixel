@@ -385,7 +385,7 @@ formula/2 的 `field(cells(r), acceleration(ax), acceleration(ay), ticks(life))`
 
 2026-10-26 升级验证：CPU全量基线94/94通过，后续存档校验与内存统计小改动由最新11/11专项及独立ASan+UBSan 6/6复验；Pixel、AET及smoke目标编译成功。真实窗口构式GPU、formula/2编辑与Actor附着、活动默认弹体关闭保存恢复均通过。Release函数封装与展开轨迹相同、首片段均17 work/22指令。本轮未重跑完整GPU生命周期或AET运行，Vulkan validation layer不可用；实际验证范围见[验证报告](Docs/Architecture/FormulaCompositionVerification.md)。
 
-AWT入口为 `../AIWorkTask/awt task list --project .awtcontext`，工程文档见[索引](.awtcontext/GlobalDoc/DocIndex.md)。
+[协作入口](AGENTS.md)说明如何进入 AWT 项目和任务。专题资料见[文档索引](.awtcontext/GlobalDoc/DocIndex.md)。
 
 ### 性能采样的引擎归属
 

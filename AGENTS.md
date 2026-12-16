@@ -1,14 +1,7 @@
 # AxiomPixel 协作入口
 
-- 本仓库维护 Pixel 游戏。`Axiom/` 是独立 Git 工作目录，由父仓库忽略。运行 `./sync-axiom.sh` 获取或更新引擎的 `PixelMain` 分支及其第三方依赖。
-- 相邻 `../Axiom` 是只读参考，不在该目录进行修改、构建、Git 写操作或 AWT 写操作。
-- 当前 AWT 工具位于 `../AIWorkTask/awt`，工程上下文为本仓库 `.awtcontext/`。
-- 通过 `task list`、`context build` 和 `GlobalDoc/DocIndex.md` 进入任务；状态使用 AWT CLI 维护。
-- 修改引擎前读取 `Axiom/AGENTS.md` 和引擎项目约定，在本地 `PixelMain` 修改并保留 AET。Pixel 依赖鼠标事件快照，按带事件参数的接口接收呈现变化，当前验证范围见 README。
-- World 不依赖渲染；Pixel 专用渲染、shader 和测试不得重新进入引擎。
-- 游戏源码只归入 `Pixel/Source/Runtime/{Gameplay,Simulation,Render,System}` 和 `Pixel/Source/Dev/Debug`；完整模块映射和依赖合同见 README。
-- Gameplay 主动查询/影响 Simulation；Simulation 不依赖 Gameplay/Render。System 的通用服务不包含游戏领域类型；`System/IO/Input` 是调用 Gameplay 的输入适配入口。LLMView、游戏提案和行为归 Gameplay，通用模型接口归 System。
-- 输入处理归 `System/IO/Input`，`PlayerInput` 保留在 `Gameplay/Actors`；输入适配调用 Gameplay，Gameplay 核心、Simulation 和其余 System 服务不反向依赖 Input。
-- Application 是装配 Input、Render 与 DebugUI 的组合根；Input通过接口表达显示意图，不依赖Render实现。Garden 与 Performance 保留显式开发接点，新增依赖需满足 `Pixel.ModuleBoundaries`。
-- 构建、运行及验证命令见 `README.md`，历史依据和限制见迁移记录。
-- 文档从 `Docs/GameDesign/README.md` 按总纲与系统进入；功能变更同时更新对应系统说明、唯一实现合同及 AWT 索引，规则见 `.awtcontext/GlobalDoc/DocumentationGovernance.md`。区分现行、设计提案、兼容和历史，不以旧验收表示当前测试通过。
+- 本仓库维护 Pixel 游戏。内嵌 `Axiom/` 是父仓库忽略的独立 Git 仓库，用 `./sync-axiom.sh` 同步 `PixelMain` 和锁定依赖。改引擎前阅读 [引擎约定](Axiom/AGENTS.md) 和引擎项目上下文，只在内嵌仓库的 `PixelMain` 修改并保留 AET。
+- 相邻 `../Axiom` 仅供只读参考，禁止在那里修改、构建或执行 Git、AWT 写操作。工具仓库 `../AIWorkTask` 只读。
+- 从本仓库根运行 `../AIWorkTask/awt context project` 读取约定和[共享索引](.awtcontext/GlobalDoc/DocIndex.md)。持续开发用 `task list` 定位任务、`context build <TaskID> --compact` 接续。任务状态通过 AWT CLI 维护。
+- 游戏专用渲染、shader 和测试留在 Pixel。按 [工程 README](README.md#工程架构与模块) 的职责与依赖合同开发，新增依赖须通过 `Pixel.ModuleBoundaries`。
+- 功能变更从[游戏系统入口](Docs/GameDesign/README.md)按[维护规则](.awtcontext/GlobalDoc/DocumentationGovernance.md)同步系统说明、唯一实现合同和 AWT 索引。

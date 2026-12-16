@@ -4,9 +4,9 @@
 
 2026-10-20。实现基于分块世界生成方案，保留超平坦调试策略。World没有新增渲染或JSON资源依赖；本轮未修改Axiom引擎。
 
-## 选择地图生成器
+## 选择地图生成器（2026-10-20 旧操作）
 
-游戏首次新建世界默认使用Natural；已有存档始终使用存档中保存的生成器。F2打开Pixel Debug，在World generation中选择Next world（Natural或Superflat）、输入64位World seed，再按R保存旧世界并创建新目录。R使用当前选定的种子，便于复现；要不同地形可修改种子。
+当时新世界默认使用 Natural，已有存档沿用其生成器。旧持久会话从 F2 的 World generation 选择生成器与种子，按 R 保存旧世界并创建新目录。当前默认会话按 R 会丢弃旧世界，见[保存边界](../../Docs/Architecture/SessionSaveBoundary.md)。R使用当前选定的种子，便于复现；要不同地形可修改种子。
 
 也可以在启动新存档前设置：
 

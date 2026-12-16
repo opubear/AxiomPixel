@@ -1,8 +1,6 @@
 # Core Allocator 与容器后端：Pixel 接入与验收
 
-2026-10-24。父工程基线 `2918879`；本地 `Axiom/` 的 PixelMain HEAD、父仓库 gitlink 与 `AxiomVersion.json` 均为 `3676a9f4dfa7f64c056aeb5294b5c681c64411b0`。
-
-AWT 历史任务“Core标准Allocator与容器后端选择”只有标题，尚未登记需求和验收；当前锁定引擎已经包含该能力（引擎历史 `93260da` 引入，后续已有修订与独立审查）。本轮按当前实现补齐任务合同、核对 Pixel 消费方式并重新验证。没有重新实现分配器、改变默认后端或迁移游戏容器，也没有修改引擎、生产代码或测试。
+本文说明 Pixel 如何选择分配器与容器。当前引擎的获取和构建见[工程入口](../../README.md#工程架构与模块)。
 
 ## 两个独立的选择
 
@@ -41,7 +39,7 @@ axiom::Ring<int, Storage, axiom::custom::Ring> ring(16);
 
 资源按“总字节数、实际对齐”懒建固定块池，归还的块保留到最后一个资源拥有者销毁。容器 `clear()` 或换小容量不等于释放池缓存；容器复制和 `get_allocator()` 副本也可能延长资源寿命。共享资源内部有锁，容器自身仍需外部同步；内部池不直接提供线程安全或游戏生命周期策略。
 
-`allocate(0)` 返回空指针，超量请求抛 `bad_array_new_length`，系统分配失败传播 `bad_alloc`。`deallocate` 为 noexcept，必须归还原始指针、元素数及相等资源；违约可能终止进程。既有失败清理负责未发布页面的资源安全，不把程序错误转为静默降级。本轮没有增加异常捕获或重试。详细规则见[内存合同](../../Axiom/Source/Core/Memory/README.md)与[实现](../../Axiom/Source/Core/Memory/Allocator.h)。
+`allocate(0)` 返回空指针，超量请求抛 `bad_array_new_length`，系统分配失败传播 `bad_alloc`。`deallocate` 为 noexcept，必须归还原始指针、元素数及相等资源；违约可能终止进程。既有失败清理负责未发布页面的资源安全，不把程序错误转为静默降级。详细规则见[内存合同](../../Axiom/Source/Core/Memory/README.md)与[实现](../../Axiom/Source/Core/Memory/Allocator.h)。
 
 ## Pixel 当前消费者
 
@@ -50,9 +48,13 @@ axiom::Ring<int, Storage, axiom::custom::Ring> ring(16);
 - [Environment::AppendScratch](../../Pixel/Source/Runtime/Simulation/World/Environment/Environment.cpp) 扩容先核算新旧容量共存，再创建独立资源、复制并交换；旧容器离开作用域后释放旧池。保持该资源边界才能避免每次增长留下旧尺寸池。
 - [区块测试](../../UnitTest/World/PixelChunkTests.cpp) 直接检查真实载荷地址对齐与容量统计；Cpu、Persistence、WindDomains、Memory 回归覆盖这些容器的实际世界使用路径。组件容量统计不等于进程 RSS，也不覆盖池的全部管理开销，详见[内存统计口径](../../Docs/MemoryProfiling.md)及[世界预算](../../Docs/WorldRepresentation.md)。
 
-通用分配器、存储算法和相关测试留在 Axiom；区块布局、预算和模拟策略留在 Pixel。当前任务没有修改子模块或其锁定提交，也没有在相邻 `../Axiom` 执行构建或写操作。
+通用分配器、存储算法和相关测试留在 Axiom；区块布局、预算和模拟策略留在 Pixel。
 
-## 本轮验证
+## 2026-10-24 历史接入与验证
+
+2026-10-24。父工程基线 `2918879`；本地 `Axiom/` 的 PixelMain HEAD、父仓库 gitlink 与 `AxiomVersion.json` 均为 `3676a9f4dfa7f64c056aeb5294b5c681c64411b0`。
+
+AWT 历史任务“Core标准Allocator与容器后端选择”只有标题，尚未登记需求和验收；当前锁定引擎已经包含该能力（引擎历史 `93260da` 引入，后续已有修订与独立审查）。本轮按当前实现补齐任务合同、核对 Pixel 消费方式并重新验证。没有重新实现分配器、改变默认后端或迁移游戏容器，也没有修改引擎、生产代码或测试。
 
 独立验证 agent 在 macOS/arm64、Apple clang 21.0.0（`/usr/bin/c++`）上完成下表。时间为最终落盘日志中的CTest汇总时间。历史[Core审查记录](../../Axiom/.awtcontext/GlobalDoc/CoreContainersMemoryReview-2026-10-05.md)仅用于定位已知合同及既有回归，不能算作本轮运行结果。
 

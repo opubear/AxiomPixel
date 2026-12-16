@@ -1,13 +1,6 @@
-# AxiomPixel — 项目注意事项
+# Pixel 工程约束
 
-- C++20、CMake 3.23+、Slang/Vulkan；CPU/mock 测试无需窗口或 GPU。
-- 当前工具入口为 `../AIWorkTask/awt`，状态只通过 AWT CLI 更新。
-- `../Axiom` 只读。本地 `Axiom/` 是独立 Git 仓库，通过 `./sync-axiom.sh` 同步 `PixelMain`。Pixel 依赖鼠标事件快照和带事件参数的呈现变化回调，AET 逻辑留在引擎。
-- 父仓库忽略 `/Axiom/`。分别检查两个仓库的状态和差异，用 `git -C Axiom rev-parse HEAD` 查询实际构建所用的引擎提交。
-- World 不出现纹理索引或 RHI 类型；Gameplay 类型通过 Render 呈现快照显式映射。
-- Source 的当前归属为 Runtime/Gameplay、Simulation、Render、System 及 Dev/Debug；以工程 README 的模块表和依赖合同为准。输入处理归 System/IO/Input，PlayerInput 保留 Gameplay/Actors。System 通用服务不含游戏领域类型，IO/Input 单独适配 Gameplay；Gameplay 核心、Simulation 及其余 System 服务不反向依赖 Input，Gameplay 核心和 Input/Camera 不依赖渲染实现。
-- 保留帧首发布、按区域版本复制、Skip 不推进游戏、Draw 不读取实时游戏状态的契约。
-- 不修改第三方源码或锁定版本。准备依赖可初始化本地引擎的锁定子模块。
-- 测试区分 CPU/mock、编译、GPU 与视觉；未执行项不能据历史记录宣称通过。
-- 核心组合玩法统一为“构式（Formula）”，模块为 Pixel/Source/Runtime/System/Formula，示例扩展名为 .formula。当前默认采用 formula/2 函数组合，继续读取 process/1；现行语法与游戏合同见 [模块README](../Pixel/Source/Runtime/System/Formula/README.md) 和 [FormulaBridge](GlobalDoc/FormulaBridge.md)，旧cast语言与树形编辑器已删除。
-- 构式设计定位为组织游戏API调用的逻辑层，全部世界作用限于游戏提供的能力。函数式组合、统一函数接口与封装、世界元信息metadata见[构式系统](../Docs/GameDesign/FormulaSystem.md)；已实现的最小语法、绑定、生命周期及兼容保存见[formula/2合同](../Docs/Architecture/FormulaComposition.md)；并行散射等扩展仍待设计。
+- `Axiom/` 是独立仓库，相邻 `../Axiom` 只读。引擎变更遵循[协作入口](../AGENTS.md)。保留鼠标事件快照和带事件参数的呈现变化回调，第三方依赖只初始化锁定版本。
+- 游戏源码限于 `Pixel/Source/Runtime/{Gameplay,Simulation,Render,System}` 与 `Pixel/Source/Dev/Debug`。Gameplay 查询并影响 Simulation。Simulation 不依赖 Gameplay 或 Render，World 不持有纹理索引或 RHI 类型。
+- 通用 System 服务不含领域类型。LLMView、提案与行为归 Gameplay。仅 `System/IO/Input` 适配 Gameplay，`PlayerInput` 留在 Gameplay/Actors。Application 装配 Input、Render 和 DebugUI，输入通过接口表达显示意图。依赖方向及 Garden、Performance 接点见[模块合同](../README.md#工程架构与模块)。
+- 世界修改在完整提交边界生效。帧首发布，按区域版本复制。Skip 不推进游戏，Draw 只读自持有快照。

@@ -1,6 +1,6 @@
 # 角色、怪物与战斗系统
 
-状态：已有可运行切片，居民生活与成长仍待设计。核对日期：2026-11-10；依据当前工作区，包含尚未提交的功能。本文从玩家体验组织现状，精确接口见[Actors](Actors.md)和[怪物合同](../../Docs/Monsters.md)。
+玩家与怪物已有可运行的战斗流程。居民生活与成长仍待设计。身份与生命周期见 [Actors](Actors.md)，行为和呈现见[怪物合同](../../Docs/Monsters.md)。
 
 ## 玩家体验与闭环
 
@@ -19,14 +19,14 @@
 | 攻击判定 | 前摇结束时重查身体间距、朝向与地形视线；同一挥击一次伤害 | 暂停或缺地形不偷偷推进动作时间 |
 | 构式伤害 | bolt对活怪物造成伤害，受击中断，死亡动画结束后删除 | Player/Resident无构式友伤；尸体不再拦弹 |
 | 木头人 | 出生点右侧12格固定生成，保持身体命中框，可反复触发on_hit | 无生命、AI、移动或掉落；旧档载入不补生 |
-| 居民 | Natural v2按地区适生率生成，拥有身体及头身双腿的简易几何呈现，离区休眠并恢复 | 暂无专用动画、AI、对话或生活玩法 |
-| 呈现 | 主角分层动画、怪物动作图集和生命条读取完整提交 | F1不显示怪物/生命条；大量同屏怪物尚未优化 |
+| 居民 | 按地区适生率生成，拥有身体及头身双腿的简易几何呈现，离区休眠并恢复 | 暂无专用动画、AI、对话或生活玩法 |
+| 呈现 | 主角分层动画、怪物动作图集和生命条读取完整提交 | F1 隐藏怪物与生命条，同屏规模测量见怪物合同 |
 
 所有时间以成功的1/60秒固定步推进；暂停、预算重试、必要地形缺失不会消耗相应活动时间。绘制次数不推进怪物行为或动画状态。
 
 ## 地区内容与长期状态
 
-Natural v2 每512格设置固定地区锚点，按当地森林／沙漠／雪山权重和种类适生率筛选候选，再检查完整地形与身体占用。候选不保证全部生成；死亡或被删除的身份保留墓碑，回访不会补生。
+Natural v2/v3 使用[固定地区锚点](WorldBiomes.md)，按当地森林／沙漠／雪山权重和种类适生率筛选候选，再检查完整地形与身体占用。候选不保证全部生成；死亡或被删除的身份保留墓碑，回访不会补生。
 
 离区居民与怪物保存原身份、身体、生命和动作状态，重返恢复；不补算离区时间。当前地区候选容量上限16384，活动Actor容量256。Flat／Natural v1保留初始场景候选规则。详见[世界生态群落](WorldBiomes.md)。
 
@@ -40,6 +40,8 @@ Natural v2 每512格设置固定地区锚点，按当地森林／沙漠／雪山
 - [怪物资源说明](../../RawData/Monsters/README.md)：原图、动作网格与许可；运行时使用Content中的拷贝和来源清单。
 
 ## 依赖与责任
+
+玩家移动与 F3 自由相机的[操作](../../README.md#世界与操作)由 [GameInput](../../Pixel/Source/Runtime/System/IO/Input/GameInput.cpp) 解释。角色只接收 [PlayerInput](../../Pixel/Source/Runtime/Gameplay/Actors/PlayerInput.h) 运动意图。装配、相机与呈现职责见[模块合同](../../README.md#工程架构与模块)。
 
 Gameplay/Actors管理身份、身体和组件，Gameplay/Ecology管理地区生命周期；Simulation只提供地形、群落和环境查询。Render只读提交快照。构式宿主通过结算入口伤害怪物，不能在绘制阶段修改生命。
 
@@ -65,4 +67,4 @@ Actor、BodyComponent、FormulaComponent、MonsterComponent和HealthComponent已
 - 呈现：碰撞身体与动画脚底一致，快照同帧，透明边缘和两种朝向可读。
 - 边界：主要测试入口为 `Pixel.Monsters`、`Pixel.Actors`、`Pixel.Population`、`Pixel.Checkpoint`、`Pixel.ModuleBoundaries`，以及 `PixelRuntimeSmoke --monsters-only`。
 
-本次文档整理只做源码与文档核对，未重跑游戏测试。既有CPU、sanitizer、GPU结果及原生鼠标/UI焦点限制保留在[怪物验证记录](../../Docs/Monsters.md)和[群落合同](WorldBiomes.md)，不可把历史通过数当作本次重新验收。
+双控制模式的碰撞、会话与键鼠行为分别见 `Pixel.Body`、`Pixel.Session`、`Pixel.Input`。窗口与外观检查见 `PixelRuntimeSmoke`。既有结果及限制见[怪物验证记录](../../Docs/Monsters.md)和[群落合同](WorldBiomes.md)。
